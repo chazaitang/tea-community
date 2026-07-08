@@ -1,0 +1,12 @@
+{
+  "name": "tea-community",
+  "version": "1.0.0",
+  "description": "茶社区 - 茶友分享交流平台",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

@@ -1,0 +1,532 @@
+/* ==================== Tea Community App ==================== */
+
+// ---- State ----
+const state = {
+  teas: [],
+  currentTea: null,
+  currentCategory: '全部',
+  adminAuthed: false,
+  nickname: localStorage.getItem('tea_nickname') || '',
+  history: [],
+};
+
+// ---- API ----
+const API = {
+  async getTeas() {
+    const res = await fetch('/api/teas');
+    return res.json();
+  },
+  async getTea(id) {
+    const res = await fetch(`/api/teas/${id}`);
+    if (!res.ok) throw new Error('茶品不存在');
+    return res.json();
+  },
+  async addTea(data) {
+    const res = await fetch('/api/teas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error);
+    }
+    return res.json();
+  },
+  async addComment(data) {
+    const res = await fetch('/api/comments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error);
+    }
+    return res.json();
+  },
+  async verifyAdmin(password) {
+    const res = await fetch('/api/admin/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    return res.json();
+  },
+  async updateTea(id, data) {
+    const res = await fetch(`/api/teas/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error);
+    }
+    return res.json();
+  },
+};
+
+// ---- Router ----
+function navigate(page, params) {
+  if (page === 'list') {
+    window.location.hash = '#/';
+  } else if (page === 'detail') {
+    window.location.hash = `#/tea/${params.id}`;
+  }
+  // Also push to history
+  if (params && params.pushHistory !== false) {
+    state.history.push({ page, params });
+  }
+}
+
+function goBack() {
+  if (state.history.length > 1) {
+    state.history.pop(); // remove current
+    const prev = state.history.pop(); // get previous
+    if (prev) {
+      if (prev.page === 'list') {
+        showListPage(false);
+      } else if (prev.page === 'detail') {
+        showDetailPage(prev.params.id, false);
+      }
+      return;
+    }
+  }
+  showListPage(false);
+}
+
+function handleRoute() {
+  const hash = window.location.hash;
+  state.history = [];
+  if (hash.startsWith('#/tea/')) {
+    const id = hash.replace('#/tea/', '');
+    showDetailPage(id, false);
+  } else {
+    showListPage(false);
+  }
+}
+
+// ---- Page Navigation ----
+function showListPage(pushHistory = true) {
+  document.getElementById('page-list').classList.add('active');
+  document.getElementById('page-detail').classList.remove('active');
+  document.getElementById('btn-back').style.display = 'none';
+  document.getElementById('btn-admin').style.display = 'block';
+  document.querySelector('.header-title').textContent = '🍵 茶社区';
+  if (pushHistory) {
+    state.history.push({ page: 'list' });
+  }
+  window.location.hash = '#/';
+  renderTeaList();
+}
+
+async function showDetailPage(teaId, pushHistory = true) {
+  document.getElementById('page-list').classList.remove('active');
+  document.getElementById('page-detail').classList.add('active');
+  document.getElementById('btn-back').style.display = 'flex';
+  document.getElementById('btn-admin').style.display = 'block';
+  document.querySelector('.header-title').textContent = '茶品详情';
+  if (pushHistory) {
+    state.history.push({ page: 'detail', params: { id: teaId } });
+  }
+  window.location.hash = `#/tea/${teaId}`;
+  await renderTeaDetail(teaId);
+}
+
+// ---- Rendering: Tea List ----
+async function renderTeaList() {
+  const listEl = document.getElementById('tea-list');
+  const emptyEl = document.getElementById('list-empty');
+  listEl.innerHTML = '<div class="loading">加载中...</div>';
+
+  try {
+    state.teas = await API.getTeas();
+    renderCategoryTabs();
+  } catch (e) {
+    listEl.innerHTML = '<div class="empty-state">加载失败，请刷新重试</div>';
+    return;
+  }
+
+  if (state.teas.length === 0) {
+    listEl.innerHTML = '';
+    emptyEl.style.display = 'block';
+    return;
+  }
+
+  emptyEl.style.display = 'none';
+  const filtered = state.currentCategory === '全部'
+    ? state.teas
+    : state.teas.filter(t => t.category === state.currentCategory);
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div class="empty-state">该分类下暂无茶品</div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(tea => `
+    <div class="tea-card" onclick="showDetailPage('${tea.id}')">
+      <div class="tea-card-header">
+        <div class="tea-card-name">${escapeHtml(tea.name)}</div>
+        <div class="tea-card-tag">${escapeHtml(tea.category)}</div>
+      </div>
+      <div class="tea-card-meta">
+        <span>${tea.year}年</span>
+        <span>${escapeHtml(tea.origin || '')}</span>
+      </div>
+      <div class="tea-card-desc">${escapeHtml(tea.description || '暂无简介')}</div>
+      <div class="tea-card-footer">
+        <span class="icon">💬 ${tea.comment_count || 0} 条讨论</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderCategoryTabs() {
+  const categories = ['全部', ...new Set(state.teas.map(t => t.category))];
+  const tabsEl = document.getElementById('category-tabs');
+  tabsEl.innerHTML = categories.map(cat => `
+    <div class="cat-tab${cat === state.currentCategory ? ' active' : ''}" onclick="filterByCategory('${cat}')">${cat}</div>
+  `).join('');
+}
+
+function filterByCategory(cat) {
+  state.currentCategory = cat;
+  renderCategoryTabs();
+  const filtered = cat === '全部'
+    ? state.teas
+    : state.teas.filter(t => t.category === cat);
+  const listEl = document.getElementById('tea-list');
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div class="empty-state">该分类下暂无茶品</div>';
+  } else {
+    renderTeaList();
+  }
+}
+
+// ---- Rendering: Tea Detail ----
+async function renderTeaDetail(teaId) {
+  const container = document.getElementById('detail-content');
+  container.innerHTML = '<div class="loading">加载中...</div>';
+
+  let tea;
+  try {
+    tea = await API.getTea(teaId);
+    state.currentTea = tea;
+  } catch (e) {
+    container.innerHTML = '<div class="empty-state">茶品不存在或已下架</div>';
+    return;
+  }
+
+  const age = new Date().getFullYear() - tea.year;
+
+  container.innerHTML = `
+    <div class="detail-hero">
+      <div class="tag">${escapeHtml(tea.category)}</div>
+      <h2>${escapeHtml(tea.name)}</h2>
+      <div class="meta">${tea.year}年 · ${age}年陈化 · ${escapeHtml(tea.origin || '')}</div>
+      <div class="desc-text">${escapeHtml(tea.description || '暂无简介')}</div>
+    </div>
+
+    ${tea.official_review ? `
+    <div class="review-section">
+      <h3>📝 店主评测</h3>
+      <div class="review-text">${escapeHtml(tea.official_review)}</div>
+    </div>
+    ` : ''}
+
+    <div class="comments-section">
+      <h3>💬 茶友讨论 (${tea.comments ? tea.comments.length : 0})</h3>
+      <div id="comments-list">
+        ${renderComments(tea.comments || [])}
+      </div>
+    </div>
+
+    <div class="comment-form" id="comment-form-main">
+      <div style="font-size:15px;font-weight:600;margin-bottom:10px;color:var(--color-text);">发表你的感受</div>
+      <div class="form-row">
+        <input type="text" id="input-nickname" placeholder="你的昵称" value="${escapeHtml(state.nickname)}" maxlength="20">
+      </div>
+      <textarea id="input-content" placeholder="分享你对这款茶的感受..." maxlength="500"></textarea>
+      <div class="form-meta" style="margin-top:8px;">
+        <span class="char-count" id="char-count">0/500</span>
+        <button class="btn-submit" onclick="submitComment('${tea.id}', null)">发布</button>
+      </div>
+    </div>
+  `;
+
+  // Char count
+  const textarea = document.getElementById('input-content');
+  const charCount = document.getElementById('char-count');
+  textarea.addEventListener('input', () => {
+    charCount.textContent = `${textarea.value.length}/500`;
+  });
+
+  // Scroll to top
+  document.getElementById('main-content').scrollTop = 0;
+  window.scrollTo(0, 0);
+}
+
+function renderComments(comments) {
+  if (!comments || comments.length === 0) {
+    return '<div class="empty-comments">还没有讨论，来第一个分享感受吧</div>';
+  }
+
+  return comments.map(c => `
+    <div class="comment-card">
+      <div class="comment-header">
+        <span class="comment-author">${escapeHtml(c.author)}</span>
+        <span class="comment-time">${formatTime(c.created_at)}</span>
+      </div>
+      <div class="comment-body">${escapeHtml(c.content)}</div>
+      <button class="comment-reply-btn" onclick="showReplyForm('${c.id}', '${escapeAttr(c.author)}')">↩ 回复</button>
+      <div id="reply-form-${c.id}"></div>
+      ${c.replies && c.replies.length > 0 ? `
+        <div class="reply-list">
+          ${c.replies.map(r => `
+            <div class="reply-card">
+              <div class="comment-header">
+                <span class="comment-author">${escapeHtml(r.author)}</span>
+                <span class="comment-time">${formatTime(r.created_at)}</span>
+              </div>
+              <div class="comment-body">${escapeHtml(r.content)}</div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+  `).join('');
+}
+
+function showReplyForm(parentId, parentAuthor) {
+  const formEl = document.getElementById(`reply-form-${parentId}`);
+  if (formEl.innerHTML) {
+    formEl.innerHTML = '';
+    return;
+  }
+
+  formEl.innerHTML = `
+    <div class="reply-form-inline" style="margin-top:10px;">
+      <div class="form-row" style="margin-bottom:6px;">
+        <input type="text" id="reply-nickname-${parentId}" placeholder="你的昵称" value="${escapeHtml(state.nickname)}" maxlength="20" style="flex:1;">
+      </div>
+      <textarea id="reply-content-${parentId}" placeholder="回复 ${escapeHtml(parentAuthor)}..." maxlength="500" style="width:100%;min-height:60px;margin-bottom:8px;padding:10px 14px;border:1px solid var(--color-border);border-radius:8px;font-size:14px;font-family:inherit;background:#FBF8F3;"></textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn-submit" style="background:#ccc;color:#666;" onclick="document.getElementById('reply-form-${parentId}').innerHTML='';">取消</button>
+        <button class="btn-submit" onclick="submitReply('${parentId}', '${state.currentTea.id}')">回复</button>
+      </div>
+    </div>
+  `;
+}
+
+// ---- Comment Submission ----
+async function submitComment(teaId, parentId) {
+  const nickname = document.getElementById('input-nickname').value.trim();
+  const content = document.getElementById('input-content').value.trim();
+
+  if (!nickname) return showToast('请输入昵称');
+  if (!content) return showToast('请输入内容');
+
+  state.nickname = nickname;
+  localStorage.setItem('tea_nickname', nickname);
+
+  try {
+    await API.addComment({ tea_id: teaId, parent_id: parentId, author: nickname, content });
+    showToast('发布成功！');
+    await renderTeaDetail(teaId);
+  } catch (e) {
+    showToast(e.message || '发布失败');
+  }
+}
+
+async function submitReply(parentId, teaId) {
+  const nickname = document.getElementById(`reply-nickname-${parentId}`).value.trim();
+  const content = document.getElementById(`reply-content-${parentId}`).value.trim();
+
+  if (!nickname) return showToast('请输入昵称');
+  if (!content) return showToast('请输入内容');
+
+  state.nickname = nickname;
+  localStorage.setItem('tea_nickname', nickname);
+
+  try {
+    await API.addComment({ tea_id: teaId, parent_id: parentId, author: nickname, content });
+    showToast('回复成功！');
+    await renderTeaDetail(teaId);
+  } catch (e) {
+    showToast(e.message || '回复失败');
+  }
+}
+
+// ---- Admin ----
+function showAdminPanel() {
+  document.getElementById('modal-admin').style.display = 'flex';
+  if (state.adminAuthed) {
+    renderAdminPanel();
+  } else {
+    renderAdminAuth();
+  }
+}
+
+function closeModal(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+function renderAdminAuth() {
+  document.getElementById('admin-body').innerHTML = `
+    <div class="admin-auth">
+      <p>请输入管理员密码</p>
+      <input type="password" id="admin-password" placeholder="管理员密码">
+      <button class="btn-submit" onclick="doAdminLogin()">验证</button>
+      <p id="admin-error" style="color:var(--color-danger);font-size:13px;margin-top:8px;display:none;"></p>
+    </div>
+  `;
+
+  document.getElementById('admin-password').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') doAdminLogin();
+  });
+}
+
+async function doAdminLogin() {
+  const password = document.getElementById('admin-password').value;
+  try {
+    const result = await API.verifyAdmin(password);
+    if (result.success) {
+      state.adminAuthed = true;
+      renderAdminPanel();
+    }
+  } catch (e) {
+    const errEl = document.getElementById('admin-error');
+    errEl.textContent = '密码不正确';
+    errEl.style.display = 'block';
+  }
+}
+
+function renderAdminPanel() {
+  document.getElementById('admin-body').innerHTML = `
+    <div class="admin-panel">
+      <h3>➕ 添加新茶品</h3>
+      <div class="form-group">
+        <label>茶品名称 *</label>
+        <input type="text" id="new-tea-name" placeholder="例如：冰岛古树生普" maxlength="50">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>分类 *</label>
+          <select id="new-tea-category">
+            <option value="">选择分类</option>
+            <option value="生普">生普</option>
+            <option value="熟普">熟普</option>
+            <option value="白茶">白茶</option>
+            <option value="红茶">红茶</option>
+            <option value="乌龙茶">乌龙茶</option>
+            <option value="绿茶">绿茶</option>
+            <option value="花茶">花茶</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>年份</label>
+          <input type="number" id="new-tea-year" placeholder="2026" value="${new Date().getFullYear()}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>产地</label>
+        <input type="text" id="new-tea-origin" placeholder="例如：云南临沧冰岛老寨" maxlength="100">
+      </div>
+      <div class="form-group">
+        <label>简介（列表页显示）</label>
+        <textarea id="new-tea-desc" placeholder="简短描述茶品特点..." maxlength="200"></textarea>
+      </div>
+      <div class="form-group">
+        <label>店主评测（详情页显示）</label>
+        <textarea id="new-tea-review" placeholder="详细的品鉴评测..." maxlength="2000"></textarea>
+      </div>
+      <button class="btn-submit" onclick="addNewTea()" style="width:100%;">添加茶品</button>
+      <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--color-border);">
+        <button class="btn-submit" style="width:100%;background:#ccc;color:#666;" onclick="state.adminAuthed=false;renderAdminAuth();">退出管理</button>
+      </div>
+    </div>
+  `;
+}
+
+async function addNewTea() {
+  const name = document.getElementById('new-tea-name').value.trim();
+  const category = document.getElementById('new-tea-category').value;
+  const year = parseInt(document.getElementById('new-tea-year').value) || new Date().getFullYear();
+  const origin = document.getElementById('new-tea-origin').value.trim();
+  const description = document.getElementById('new-tea-desc').value.trim();
+  const official_review = document.getElementById('new-tea-review').value.trim();
+
+  if (!name) return showToast('请输入茶品名称');
+  if (!category) return showToast('请选择分类');
+
+  try {
+    await API.addTea({
+      password: 'chadao2026', // We store this inline since adminAuthed confirms it
+      name, category, year, origin, description, official_review,
+    });
+    showToast('添加成功！');
+    closeModal('modal-admin');
+    await renderTeaList();
+  } catch (e) {
+    showToast(e.message || '添加失败');
+  }
+}
+
+// ---- Toast ----
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ---- Helpers ----
+function escapeHtml(str) {
+  if (!str) return '';
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function escapeAttr(str) {
+  if (!str) return '';
+  return str.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+function formatTime(isoString) {
+  const date = new Date(isoString);
+  const now = new Date();
+  const diff = now - date;
+  const mins = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+  const days = Math.floor(diff / 86400000);
+
+  if (mins < 1) return '刚刚';
+  if (mins < 60) return `${mins}分钟前`;
+  if (hours < 24) return `${hours}小时前`;
+  if (days < 7) return `${days}天前`;
+
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+// ---- Init ----
+window.addEventListener('hashchange', handleRoute);
+window.addEventListener('DOMContentLoaded', () => {
+  handleRoute();
+});
+
+// Close modal on Escape
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeModal('modal-admin');
+  }
+});

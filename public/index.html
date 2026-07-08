@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>茶社区 · 茶友分享交流</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header id="header">
+      <div class="header-inner">
+        <button id="btn-back" class="btn-back" onclick="goBack()" style="display:none;">←</button>
+        <h1 class="header-title">🍵 茶社区</h1>
+        <button id="btn-admin" class="btn-admin" onclick="showAdminPanel()" title="管理">⚙</button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="main-content">
+      <!-- Tea List Page -->
+      <div id="page-list" class="page active">
+        <div class="category-tabs" id="category-tabs"></div>
+        <div class="tea-list" id="tea-list"></div>
+        <div id="list-empty" class="empty-state" style="display:none;">
+          <p>还没有茶品，快来添加第一款吧</p>
+        </div>
+      </div>
+
+      <!-- Tea Detail Page -->
+      <div id="page-detail" class="page">
+        <div id="detail-content"></div>
+      </div>
+    </main>
+
+    <!-- Admin Modal -->
+    <div id="modal-admin" class="modal" style="display:none;">
+      <div class="modal-backdrop" onclick="closeModal('modal-admin')"></div>
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>管理员</h2>
+          <button class="modal-close" onclick="closeModal('modal-admin')">✕</button>
+        </div>
+        <div class="modal-body" id="admin-body">
+          <!-- Password form or admin panel -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
