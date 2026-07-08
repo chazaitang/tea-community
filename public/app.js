@@ -65,6 +65,15 @@ const API = {
     }
     return res.json();
   },
+  async getArticles() {
+    const res = await fetch('/api/articles');
+    return res.json();
+  },
+  async getArticle(id) {
+    const res = await fetch(`/api/articles/${id}`);
+    if (!res.ok) throw new Error('文章不存在');
+    return res.json();
+  },
 };
 
 // ---- Router ----
@@ -73,6 +82,10 @@ function navigate(page, params) {
     window.location.hash = '#/';
   } else if (page === 'detail') {
     window.location.hash = `#/tea/${params.id}`;
+  } else if (page === 'articles') {
+    window.location.hash = '#/articles';
+  } else if (page === 'article') {
+    window.location.hash = `#/article/${params.id}`;
   }
   // Also push to history
   if (params && params.pushHistory !== false) {
@@ -89,10 +102,18 @@ function goBack() {
         showListPage(false);
       } else if (prev.page === 'detail') {
         showDetailPage(prev.params.id, false);
+      } else if (prev.page === 'articles') {
+        showArticlesPage(false);
+      } else if (prev.page === 'article') {
+        showArticlePage(prev.params.id, false);
       }
       return;
     }
   }
+  showListPage(false);
+}
+
+function goHome() {
   showListPage(false);
 }
 
@@ -102,6 +123,11 @@ function handleRoute() {
   if (hash.startsWith('#/tea/')) {
     const id = hash.replace('#/tea/', '');
     showDetailPage(id, false);
+  } else if (hash.startsWith('#/article/')) {
+    const id = hash.replace('#/article/', '');
+    showArticlePage(id, false);
+  } else if (hash === '#/articles') {
+    showArticlesPage(false);
   } else {
     showListPage(false);
   }
@@ -111,8 +137,11 @@ function handleRoute() {
 function showListPage(pushHistory = true) {
   document.getElementById('page-list').classList.add('active');
   document.getElementById('page-detail').classList.remove('active');
+  document.getElementById('page-articles').classList.remove('active');
+  document.getElementById('page-article').classList.remove('active');
   document.getElementById('btn-back').style.display = 'none';
   document.getElementById('btn-admin').style.display = 'block';
+  document.getElementById('nav-links').style.display = 'block';
   document.querySelector('.header-title').textContent = '🍵 茶社区';
   if (pushHistory) {
     state.history.push({ page: 'list' });
@@ -124,14 +153,109 @@ function showListPage(pushHistory = true) {
 async function showDetailPage(teaId, pushHistory = true) {
   document.getElementById('page-list').classList.remove('active');
   document.getElementById('page-detail').classList.add('active');
+  document.getElementById('page-articles').classList.remove('active');
+  document.getElementById('page-article').classList.remove('active');
   document.getElementById('btn-back').style.display = 'flex';
   document.getElementById('btn-admin').style.display = 'block';
+  document.getElementById('nav-links').style.display = 'none';
   document.querySelector('.header-title').textContent = '茶品详情';
   if (pushHistory) {
     state.history.push({ page: 'detail', params: { id: teaId } });
   }
   window.location.hash = `#/tea/${teaId}`;
   await renderTeaDetail(teaId);
+}
+
+// ---- Page Navigation: Articles ----
+async function showArticlesPage(pushHistory = true) {
+  document.getElementById('page-list').classList.remove('active');
+  document.getElementById('page-detail').classList.remove('active');
+  document.getElementById('page-articles').classList.add('active');
+  document.getElementById('page-article').classList.remove('active');
+  document.getElementById('btn-back').style.display = 'flex';
+  document.getElementById('btn-admin').style.display = 'none';
+  document.getElementById('nav-links').style.display = 'none';
+  document.querySelector('.header-title').textContent = '📖 茶文';
+  if (pushHistory) {
+    state.history.push({ page: 'articles' });
+  }
+  window.location.hash = '#/articles';
+  await renderArticlesList();
+}
+
+async function showArticlePage(articleId, pushHistory = true) {
+  document.getElementById('page-list').classList.remove('active');
+  document.getElementById('page-detail').classList.remove('active');
+  document.getElementById('page-articles').classList.remove('active');
+  document.getElementById('page-article').classList.add('active');
+  document.getElementById('btn-back').style.display = 'flex';
+  document.getElementById('btn-admin').style.display = 'none';
+  document.getElementById('nav-links').style.display = 'none';
+  document.querySelector('.header-title').textContent = '茶文';
+  if (pushHistory) {
+    state.history.push({ page: 'article', params: { id: articleId } });
+  }
+  window.location.hash = `#/article/${articleId}`;
+  await renderArticleDetail(articleId);
+}
+
+async function renderArticlesList() {
+  const container = document.getElementById('articles-list');
+  container.innerHTML = '<div class="loading">加载中...</div>';
+
+  let articles;
+  try {
+    articles = await API.getArticles();
+  } catch (e) {
+    container.innerHTML = '<div class="empty-state">加载失败，请刷新重试</div>';
+    return;
+  }
+
+  if (articles.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:60px 20px;"><p>暂无茶文</p></div>';
+    return;
+  }
+
+  container.innerHTML = articles.map(a => `
+    <div class="article-card" onclick="showArticlePage('${a.id}')">
+      <div class="article-card-title">${escapeHtml(a.title)}</div>
+      <div class="article-card-summary">${escapeHtml(a.summary)}</div>
+      <div class="article-card-footer">
+        <span>${escapeHtml(a.author)}</span>
+        <span>${formatTime(a.created_at)}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function renderArticleDetail(articleId) {
+  const container = document.getElementById('article-content');
+  container.innerHTML = '<div class="loading">加载中...</div>';
+
+  let article;
+  try {
+    article = await API.getArticle(articleId);
+  } catch (e) {
+    container.innerHTML = '<div class="empty-state">文章不存在</div>';
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="article-hero">
+      <h2>${escapeHtml(article.title)}</h2>
+      <div class="article-meta">
+        <span>${escapeHtml(article.author)}</span>
+        <span>${formatTime(article.created_at)}</span>
+        ${article.source ? `<span>来源：${escapeHtml(article.source)}</span>` : ''}
+      </div>
+    </div>
+    <div class="article-body">
+      ${article.content}
+    </div>
+  `;
+
+  document.getElementById('main-content').scrollTop = 0;
+  window.scrollTo(0, 0);
 }
 
 // ---- Rendering: Tea List ----

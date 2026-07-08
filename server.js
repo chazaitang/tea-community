@@ -12,6 +12,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Data file paths
 const TEAS_FILE = path.join(__dirname, 'data', 'teas.json');
 const COMMENTS_FILE = path.join(__dirname, 'data', 'comments.json');
+const ARTICLES_FILE = path.join(__dirname, 'data', 'articles.json');
 
 // Admin password (simple for MVP)
 const ADMIN_PASSWORD = 'chadao2026';
@@ -141,6 +142,26 @@ app.post('/api/admin/verify', (req, res) => {
   } else {
     res.status(403).json({ error: '密码不正确', success: false });
   }
+});
+
+// ==================== Articles API ====================
+
+// Get all articles (list, without full content)
+app.get('/api/articles', (req, res) => {
+  const articles = readJSON(ARTICLES_FILE);
+  // Return list without full content for list view
+  const list = articles.map(({ id, title, author, summary, cover, source, source_url, created_at }) => ({
+    id, title, author, summary, cover, source, source_url, created_at
+  }));
+  res.json(list);
+});
+
+// Get single article with full content
+app.get('/api/articles/:id', (req, res) => {
+  const articles = readJSON(ARTICLES_FILE);
+  const article = articles.find(a => a.id === req.params.id);
+  if (!article) return res.status(404).json({ error: '文章不存在' });
+  res.json(article);
 });
 
 // SPA fallback
