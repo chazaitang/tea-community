@@ -219,7 +219,7 @@ async function showArticlesPage(pushHistory = true) {
   document.getElementById('btn-back').style.display = 'flex';
   document.getElementById('btn-admin').style.display = 'none';
   document.getElementById('nav-links').style.display = 'none';
-  document.querySelector('.header-title').textContent = '📖 茶文';
+  document.querySelector('.header-title').textContent = '📖 茶在堂杯测标准';
   if (pushHistory) {
     state.history.push({ page: 'articles' });
   }
@@ -235,7 +235,7 @@ async function showArticlePage(articleId, pushHistory = true) {
   document.getElementById('btn-back').style.display = 'flex';
   document.getElementById('btn-admin').style.display = 'none';
   document.getElementById('nav-links').style.display = 'none';
-  document.querySelector('.header-title').textContent = '茶文';
+  document.querySelector('.header-title').textContent = '茶在堂杯测标准';
   if (pushHistory) {
     state.history.push({ page: 'article', params: { id: articleId } });
   }
@@ -256,7 +256,7 @@ async function renderArticlesList() {
   }
 
   if (articles.length === 0) {
-    container.innerHTML = '<div class="empty-state" style="padding:60px 20px;"><p>暂无茶文</p></div>';
+    container.innerHTML = '<div class="empty-state" style="padding:60px 20px;"><p>暂无内容</p></div>';
     return;
   }
 
