@@ -23,6 +23,7 @@
       <div id="page-list" class="page active">
         <div class="nav-links" id="nav-links">
           <a class="nav-link" onclick="showArticlesPage()">📖 茶文</a>
+          <a class="nav-link nav-link-accent" onclick="showTeaRequestForm()">✎ 申请添加茶品</a>
         </div>
         <div class="category-tabs" id="category-tabs"></div>
         <div class="tea-list" id="tea-list"></div>
@@ -57,6 +58,20 @@
         </div>
         <div class="modal-body" id="admin-body">
           <!-- Password form or admin panel -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Tea Request Modal -->
+    <div id="modal-tea-request" class="modal" style="display:none;">
+      <div class="modal-backdrop" onclick="closeModal('modal-tea-request')"></div>
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>申请添加茶品</h2>
+          <button class="modal-close" onclick="closeModal('modal-tea-request')">✕</button>
+        </div>
+        <div class="modal-body" id="tea-request-body">
+          <!-- Tea request form -->
         </div>
       </div>
     </div>

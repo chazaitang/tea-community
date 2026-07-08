@@ -74,6 +74,50 @@ const API = {
     if (!res.ok) throw new Error('文章不存在');
     return res.json();
   },
+  async submitTeaRequest(data) {
+    const res = await fetch('/api/tea-requests', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error);
+    }
+    return res.json();
+  },
+  async getTeaRequests(password) {
+    const res = await fetch(`/api/tea-requests?password=${encodeURIComponent(password)}`);
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error);
+    }
+    return res.json();
+  },
+  async approveTeaRequest(id, password, official_review) {
+    const res = await fetch(`/api/tea-requests/${id}/approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password, official_review }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error);
+    }
+    return res.json();
+  },
+  async rejectTeaRequest(id, password) {
+    const res = await fetch(`/api/tea-requests/${id}/reject`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error);
+    }
+    return res.json();
+  },
 };
 
 // ---- Router ----
@@ -529,7 +573,25 @@ async function doAdminLogin() {
 function renderAdminPanel() {
   document.getElementById('admin-body').innerHTML = `
     <div class="admin-panel">
-      <h3>➕ 添加新茶品</h3>
+      <div class="admin-tabs">
+        <button class="admin-tab active" id="tab-add" onclick="switchAdminTab('add')">➕ 添加茶品</button>
+        <button class="admin-tab" id="tab-review" onclick="switchAdminTab('review')">📋 审核申请 <span id="req-badge" class="req-badge" style="display:none;"></span></button>
+      </div>
+      <div id="admin-tab-content"></div>
+      <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--color-border);">
+        <button class="btn-submit" style="width:100%;background:#ccc;color:#666;" onclick="state.adminAuthed=false;renderAdminAuth();">退出管理</button>
+      </div>
+    </div>
+  `;
+  switchAdminTab('add');
+}
+
+function switchAdminTab(tab) {
+  document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  const content = document.getElementById('admin-tab-content');
+  if (tab === 'add') {
+    content.innerHTML = `
       <div class="form-group">
         <label>茶品名称 *</label>
         <input type="text" id="new-tea-name" placeholder="例如：冰岛古树生普" maxlength="50">
@@ -567,11 +629,124 @@ function renderAdminPanel() {
         <textarea id="new-tea-review" placeholder="详细的品鉴评测..." maxlength="2000"></textarea>
       </div>
       <button class="btn-submit" onclick="addNewTea()" style="width:100%;">添加茶品</button>
-      <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--color-border);">
-        <button class="btn-submit" style="width:100%;background:#ccc;color:#666;" onclick="state.adminAuthed=false;renderAdminAuth();">退出管理</button>
+    `;
+  } else if (tab === 'review') {
+    renderAdminRequests();
+  }
+}
+
+async function renderAdminRequests() {
+  const content = document.getElementById('admin-tab-content');
+  content.innerHTML = '<div class="loading">加载中...</div>';
+
+  let requests;
+  try {
+    requests = await API.getTeaRequests('chadao2026');
+  } catch (e) {
+    content.innerHTML = '<div class="empty-state">加载失败</div>';
+    return;
+  }
+
+  const pending = requests.filter(r => r.status === 'pending');
+  const processed = requests.filter(r => r.status !== 'pending');
+
+  // Update badge
+  const badge = document.getElementById('req-badge');
+  if (pending.length > 0) {
+    badge.textContent = pending.length;
+    badge.style.display = 'inline-flex';
+  } else {
+    badge.style.display = 'none';
+  }
+
+  if (requests.length === 0) {
+    content.innerHTML = '<div class="empty-state">暂无申请</div>';
+    return;
+  }
+
+  let html = '';
+
+  if (pending.length > 0) {
+    html += '<div class="req-section-title">待审核</div>';
+    html += pending.map(r => renderRequestCard(r)).join('');
+  }
+
+  if (processed.length > 0) {
+    html += '<div class="req-section-title req-section-done">已处理</div>';
+    html += processed.slice(0, 10).map(r => renderRequestCard(r)).join('');
+  }
+
+  content.innerHTML = html;
+}
+
+function renderRequestCard(r) {
+  const statusLabel = r.status === 'approved' ? '<span class="req-status req-status-approved">已通过</span>'
+    : r.status === 'rejected' ? '<span class="req-status req-status-rejected">已拒绝</span>'
+    : '';
+  const age = new Date().getFullYear() - parseInt(r.year);
+
+  let actions = '';
+  if (r.status === 'pending') {
+    actions = `
+      <div class="req-actions">
+        <button class="btn-submit" style="background:var(--color-accent);" onclick="approveRequest('${r.id}')">通过</button>
+        <button class="btn-submit" style="background:#ccc;color:#666;" onclick="rejectRequest('${r.id}')">拒绝</button>
       </div>
+      <div id="approve-form-${r.id}" style="display:none;margin-top:10px;">
+        <textarea id="approve-review-${r.id}" placeholder="可补充店主评测（可选）" maxlength="2000" style="width:100%;min-height:80px;padding:10px 14px;border:1px solid var(--color-border);border-radius:8px;font-size:14px;font-family:inherit;background:#FBF8F3;"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="btn-submit" style="background:#ccc;color:#666;" onclick="document.getElementById('approve-form-${r.id}').style.display='none';">取消</button>
+          <button class="btn-submit" onclick="confirmApprove('${r.id}')">确认上架</button>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="req-card">
+      <div class="req-card-header">
+        <span class="req-card-name">${escapeHtml(r.name)}</span>
+        ${statusLabel}
+      </div>
+      <div class="req-card-meta">
+        <span>${escapeHtml(r.category)}</span>
+        <span>${r.year}年 · ${age}年陈</span>
+        ${r.origin ? `<span>${escapeHtml(r.origin)}</span>` : ''}
+      </div>
+      ${r.description ? `<div class="req-card-desc">${escapeHtml(r.description)}</div>` : ''}
+      <div class="req-card-footer">
+        <span>申请人：${escapeHtml(r.requester)}</span>
+        <span>${formatTime(r.created_at)}</span>
+      </div>
+      ${actions}
     </div>
   `;
+}
+
+function approveRequest(id) {
+  document.getElementById('approve-form-' + id).style.display = 'block';
+}
+
+async function confirmApprove(id) {
+  const review = document.getElementById('approve-review-' + id).value.trim();
+  try {
+    await API.approveTeaRequest(id, 'chadao2026', review);
+    showToast('已通过，茶品已上架！');
+    await renderAdminRequests();
+    await renderTeaList();
+  } catch (e) {
+    showToast(e.message || '操作失败');
+  }
+}
+
+async function rejectRequest(id) {
+  try {
+    await API.rejectTeaRequest(id, 'chadao2026');
+    showToast('已拒绝');
+    await renderAdminRequests();
+  } catch (e) {
+    showToast(e.message || '操作失败');
+  }
 }
 
 async function addNewTea() {
@@ -595,6 +770,79 @@ async function addNewTea() {
     await renderTeaList();
   } catch (e) {
     showToast(e.message || '添加失败');
+  }
+}
+
+// ---- Tea Request (茶友申请添加茶品) ----
+function showTeaRequestForm() {
+  document.getElementById('modal-tea-request').style.display = 'flex';
+  document.getElementById('tea-request-body').innerHTML = `
+    <div class="admin-panel">
+      <div class="request-notice">
+        填写你想添加的茶品信息，提交后等待店主审核通过即可上架。
+      </div>
+      <div class="form-group">
+        <label>你的昵称 *</label>
+        <input type="text" id="req-nickname" placeholder="你的昵称" value="${escapeHtml(state.nickname)}" maxlength="20">
+      </div>
+      <div class="form-group">
+        <label>茶品名称 *</label>
+        <input type="text" id="req-name" placeholder="例如：2019年下关沱茶" maxlength="50">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>分类 *</label>
+          <select id="req-category">
+            <option value="">选择分类</option>
+            <option value="生普">生普</option>
+            <option value="熟普">熟普</option>
+            <option value="白茶">白茶</option>
+            <option value="红茶">红茶</option>
+            <option value="乌龙茶">乌龙茶</option>
+            <option value="绿茶">绿茶</option>
+            <option value="花茶">花茶</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>年份</label>
+          <input type="number" id="req-year" placeholder="2026" value="${new Date().getFullYear()}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>产地</label>
+        <input type="text" id="req-origin" placeholder="例如：云南大理下关" maxlength="100">
+      </div>
+      <div class="form-group">
+        <label>简介</label>
+        <textarea id="req-desc" placeholder="简单描述这款茶的特点..." maxlength="200"></textarea>
+      </div>
+      <button class="btn-submit" onclick="submitTeaRequest()" style="width:100%;">提交申请</button>
+    </div>
+  `;
+}
+
+async function submitTeaRequest() {
+  const requester = document.getElementById('req-nickname').value.trim();
+  const name = document.getElementById('req-name').value.trim();
+  const category = document.getElementById('req-category').value;
+  const year = parseInt(document.getElementById('req-year').value) || new Date().getFullYear();
+  const origin = document.getElementById('req-origin').value.trim();
+  const description = document.getElementById('req-desc').value.trim();
+
+  if (!requester) return showToast('请输入昵称');
+  if (!name) return showToast('请输入茶品名称');
+  if (!category) return showToast('请选择分类');
+
+  state.nickname = requester;
+  localStorage.setItem('tea_nickname', requester);
+
+  try {
+    await API.submitTeaRequest({ requester, name, category, year, origin, description });
+    showToast('申请已提交，等待审核！');
+    closeModal('modal-tea-request');
+  } catch (e) {
+    showToast(e.message || '提交失败');
   }
 }
 
@@ -652,5 +900,6 @@ window.addEventListener('DOMContentLoaded', () => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeModal('modal-admin');
+    closeModal('modal-tea-request');
   }
 });

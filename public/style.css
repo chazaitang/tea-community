@@ -686,6 +686,165 @@ body {
   border-color: var(--color-primary);
 }
 
+.nav-link-accent {
+  color: var(--color-accent);
+  border-color: var(--color-accent-light);
+}
+
+.nav-link-accent:hover {
+  background: var(--color-accent);
+  color: #FFF;
+  border-color: var(--color-accent);
+}
+
+/* ==================== Tea Request Form ==================== */
+.request-notice {
+  background: var(--color-accent-light);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--color-accent);
+  margin-bottom: 14px;
+  line-height: 1.6;
+}
+
+/* ==================== Admin Tabs ==================== */
+.admin-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 16px;
+  border-bottom: 2px solid var(--color-border);
+}
+
+.admin-tab {
+  flex: 1;
+  padding: 10px 8px;
+  border: none;
+  background: none;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.admin-tab.active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}
+
+.req-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--color-danger);
+  color: #FFF;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* ==================== Request Cards ==================== */
+.req-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  margin: 4px 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.req-section-title.req-section-done {
+  margin-top: 20px;
+  color: var(--color-text-light);
+}
+
+.req-card {
+  background: var(--color-card);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  border: 1px solid var(--color-border);
+}
+
+.req-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.req-card-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text);
+  flex: 1;
+}
+
+.req-card-meta {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-bottom: 6px;
+}
+
+.req-card-meta span + span::before {
+  content: ' · ';
+  color: var(--color-text-light);
+}
+
+.req-card-desc {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+  margin-bottom: 6px;
+}
+
+.req-card-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--color-text-light);
+  margin-bottom: 8px;
+}
+
+.req-status {
+  flex-shrink: 0;
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-weight: 500;
+}
+
+.req-status-approved {
+  background: var(--color-accent-light);
+  color: var(--color-accent);
+}
+
+.req-status-rejected {
+  background: #FDE8E8;
+  color: var(--color-danger);
+}
+
+.req-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.req-actions .btn-submit {
+  flex: 1;
+}
+
 /* ==================== Article Card ==================== */
 .article-card {
   background: var(--color-card);

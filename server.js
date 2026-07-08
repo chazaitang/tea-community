@@ -13,6 +13,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 const TEAS_FILE = path.join(__dirname, 'data', 'teas.json');
 const COMMENTS_FILE = path.join(__dirname, 'data', 'comments.json');
 const ARTICLES_FILE = path.join(__dirname, 'data', 'articles.json');
+const TEA_REQUESTS_FILE = path.join(__dirname, 'data', 'tea_requests.json');
 
 // Admin password (simple for MVP)
 const ADMIN_PASSWORD = 'chadao2026';
@@ -162,6 +163,108 @@ app.get('/api/articles/:id', (req, res) => {
   const article = articles.find(a => a.id === req.params.id);
   if (!article) return res.status(404).json({ error: '文章不存在' });
   res.json(article);
+});
+
+// ==================== Tea Requests API ====================
+
+// Submit a tea request (no auth needed)
+app.post('/api/tea-requests', (req, res) => {
+  const { requester, name, category, year, origin, description } = req.body;
+  if (!requester || !name || !category) {
+    return res.status(400).json({ error: '昵称、茶品名称和分类为必填项' });
+  }
+  if (!requester.trim() || !name.trim() || !category.trim()) {
+    return res.status(400).json({ error: '昵称、茶品名称和分类不能为空' });
+  }
+
+  const requests = readJSON(TEA_REQUESTS_FILE);
+  const newRequest = {
+    id: String(Date.now()),
+    requester: requester.trim(),
+    name: name.trim(),
+    category: category.trim(),
+    year: year || new Date().getFullYear(),
+    origin: (origin || '').trim(),
+    description: (description || '').trim(),
+    status: 'pending',
+    created_at: new Date().toISOString()
+  };
+  requests.push(newRequest);
+  writeJSON(TEA_REQUESTS_FILE, requests);
+  res.status(201).json({ success: true, message: '申请已提交，等待管理员审核' });
+});
+
+// Get all tea requests (admin only)
+app.get('/api/tea-requests', (req, res) => {
+  const { password } = req.query;
+  if (password !== ADMIN_PASSWORD) {
+    return res.status(403).json({ error: '需要管理员权限' });
+  }
+  const requests = readJSON(TEA_REQUESTS_FILE);
+  const sorted = requests.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  res.json(sorted);
+});
+
+// Approve a tea request (admin only) - creates a tea from the request
+app.post('/api/tea-requests/:id/approve', (req, res) => {
+  const { password, official_review } = req.body;
+  if (password !== ADMIN_PASSWORD) {
+    return res.status(403).json({ error: '需要管理员权限' });
+  }
+
+  const requests = readJSON(TEA_REQUESTS_FILE);
+  const reqIndex = requests.findIndex(r => r.id === req.params.id);
+  if (reqIndex === -1) return res.status(404).json({ error: '申请不存在' });
+
+  const teaRequest = requests[reqIndex];
+  if (teaRequest.status !== 'pending') {
+    return res.status(400).json({ error: '该申请已处理' });
+  }
+
+  // Create the tea
+  const teas = readJSON(TEAS_FILE);
+  const newTea = {
+    id: String(Date.now()),
+    name: teaRequest.name,
+    category: teaRequest.category,
+    year: parseInt(teaRequest.year) || new Date().getFullYear(),
+    origin: teaRequest.origin,
+    description: teaRequest.description,
+    image: '',
+    official_review: official_review || '',
+    created_at: new Date().toISOString()
+  };
+  teas.push(newTea);
+  writeJSON(TEAS_FILE, teas);
+
+  // Update request status
+  requests[reqIndex].status = 'approved';
+  requests[reqIndex].processed_at = new Date().toISOString();
+  writeJSON(TEA_REQUESTS_FILE, requests);
+
+  res.json({ success: true, tea: newTea });
+});
+
+// Reject a tea request (admin only)
+app.post('/api/tea-requests/:id/reject', (req, res) => {
+  const { password } = req.body;
+  if (password !== ADMIN_PASSWORD) {
+    return res.status(403).json({ error: '需要管理员权限' });
+  }
+
+  const requests = readJSON(TEA_REQUESTS_FILE);
+  const reqIndex = requests.findIndex(r => r.id === req.params.id);
+  if (reqIndex === -1) return res.status(404).json({ error: '申请不存在' });
+
+  if (requests[reqIndex].status !== 'pending') {
+    return res.status(400).json({ error: '该申请已处理' });
+  }
+
+  requests[reqIndex].status = 'rejected';
+  requests[reqIndex].processed_at = new Date().toISOString();
+  writeJSON(TEA_REQUESTS_FILE, requests);
+
+  res.json({ success: true });
 });
 
 // SPA fallback
