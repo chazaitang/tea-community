@@ -64,7 +64,7 @@ app.get('/api/teas/:id', (req, res) => {
 
 // Add a new tea (requires admin password)
 app.post('/api/teas', (req, res) => {
-  const { password, name, category, year, origin, description, image, official_review } = req.body;
+  const { password, name, brand, category, year, origin, description, image, official_review } = req.body;
   if (password !== ADMIN_PASSWORD) {
     return res.status(403).json({ error: '密码不正确' });
   }
@@ -76,6 +76,7 @@ app.post('/api/teas', (req, res) => {
   const newTea = {
     id: String(Date.now()),
     name,
+    brand: brand || '',
     category,
     year: year || new Date().getFullYear(),
     origin: origin || '',
@@ -101,7 +102,7 @@ app.put('/api/teas/:id', (req, res) => {
   if (index === -1) return res.status(404).json({ error: '茶品不存在' });
 
   // Only allow updating certain fields
-  const allowedFields = ['name', 'category', 'year', 'origin', 'description', 'image', 'official_review'];
+  const allowedFields = ['name', 'brand', 'category', 'year', 'origin', 'description', 'image', 'official_review'];
   for (const key of Object.keys(updates)) {
     if (allowedFields.includes(key)) {
       teas[index][key] = updates[key];
@@ -169,7 +170,7 @@ app.get('/api/articles/:id', (req, res) => {
 
 // Submit a tea request (no auth needed)
 app.post('/api/tea-requests', (req, res) => {
-  const { requester, name, category, year, origin, description } = req.body;
+  const { requester, name, brand, category, year, origin, description } = req.body;
   if (!requester || !name || !category) {
     return res.status(400).json({ error: '昵称、茶品名称和分类为必填项' });
   }
@@ -182,6 +183,7 @@ app.post('/api/tea-requests', (req, res) => {
     id: String(Date.now()),
     requester: requester.trim(),
     name: name.trim(),
+    brand: (brand || '').trim(),
     category: category.trim(),
     year: year || new Date().getFullYear(),
     origin: (origin || '').trim(),
@@ -226,6 +228,7 @@ app.post('/api/tea-requests/:id/approve', (req, res) => {
   const newTea = {
     id: String(Date.now()),
     name: teaRequest.name,
+    brand: teaRequest.brand || '',
     category: teaRequest.category,
     year: parseInt(teaRequest.year) || new Date().getFullYear(),
     origin: teaRequest.origin,

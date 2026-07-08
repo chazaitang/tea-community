@@ -392,7 +392,7 @@ async function renderTeaDetail(teaId) {
     <div class="detail-hero">
       <div class="tag">${escapeHtml(tea.category)}</div>
       <h2>${escapeHtml(tea.name)}</h2>
-      <div class="meta">${tea.year}年 · ${age}年陈化 · ${escapeHtml(tea.origin || '')}</div>
+      <div class="meta">${tea.brand ? escapeHtml(tea.brand) + ' · ' : ''}${tea.year}年 · ${age}年陈化 · ${escapeHtml(tea.origin || '')}</div>
       <div class="desc-text">${escapeHtml(tea.description || '暂无简介')}</div>
     </div>
 
@@ -596,6 +596,10 @@ function switchAdminTab(tab) {
         <label>茶品名称 *</label>
         <input type="text" id="new-tea-name" placeholder="例如：冰岛古树生普" maxlength="50">
       </div>
+      <div class="form-group">
+        <label>品牌</label>
+        <input type="text" id="new-tea-brand" placeholder="例如：今大福、祥源茶" maxlength="50">
+      </div>
       <div class="form-row">
         <div class="form-group">
           <label>分类 *</label>
@@ -711,6 +715,7 @@ function renderRequestCard(r) {
       <div class="req-card-meta">
         <span>${escapeHtml(r.category)}</span>
         <span>${r.year}年 · ${age}年陈</span>
+        ${r.brand ? `<span>${escapeHtml(r.brand)}</span>` : ''}
         ${r.origin ? `<span>${escapeHtml(r.origin)}</span>` : ''}
       </div>
       ${r.description ? `<div class="req-card-desc">${escapeHtml(r.description)}</div>` : ''}
@@ -751,6 +756,7 @@ async function rejectRequest(id) {
 
 async function addNewTea() {
   const name = document.getElementById('new-tea-name').value.trim();
+  const brand = document.getElementById('new-tea-brand').value.trim();
   const category = document.getElementById('new-tea-category').value;
   const year = parseInt(document.getElementById('new-tea-year').value) || new Date().getFullYear();
   const origin = document.getElementById('new-tea-origin').value.trim();
@@ -762,8 +768,8 @@ async function addNewTea() {
 
   try {
     await API.addTea({
-      password: 'chadao2026', // We store this inline since adminAuthed confirms it
-      name, category, year, origin, description, official_review,
+      password: 'chadao2026',
+      name, brand, category, year, origin, description, official_review,
     });
     showToast('添加成功！');
     closeModal('modal-admin');
@@ -788,6 +794,10 @@ function showTeaRequestForm() {
       <div class="form-group">
         <label>茶品名称 *</label>
         <input type="text" id="req-name" placeholder="例如：2019年下关沱茶" maxlength="50">
+      </div>
+      <div class="form-group">
+        <label>品牌</label>
+        <input type="text" id="req-brand" placeholder="例如：下关、今大福、祥源茶" maxlength="50">
       </div>
       <div class="form-row">
         <div class="form-group">
@@ -825,6 +835,7 @@ function showTeaRequestForm() {
 async function submitTeaRequest() {
   const requester = document.getElementById('req-nickname').value.trim();
   const name = document.getElementById('req-name').value.trim();
+  const brand = document.getElementById('req-brand').value.trim();
   const category = document.getElementById('req-category').value;
   const year = parseInt(document.getElementById('req-year').value) || new Date().getFullYear();
   const origin = document.getElementById('req-origin').value.trim();
@@ -838,7 +849,7 @@ async function submitTeaRequest() {
   localStorage.setItem('tea_nickname', requester);
 
   try {
-    await API.submitTeaRequest({ requester, name, category, year, origin, description });
+    await API.submitTeaRequest({ requester, name, brand, category, year, origin, description });
     showToast('申请已提交，等待审核！');
     closeModal('modal-tea-request');
   } catch (e) {
