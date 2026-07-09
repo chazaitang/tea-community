@@ -14,6 +14,7 @@ const TEAS_FILE = path.join(__dirname, 'data', 'teas.json');
 const COMMENTS_FILE = path.join(__dirname, 'data', 'comments.json');
 const ARTICLES_FILE = path.join(__dirname, 'data', 'articles.json');
 const TEA_REQUESTS_FILE = path.join(__dirname, 'data', 'tea_requests.json');
+const KNOWLEDGE_FILE = path.join(__dirname, 'data', 'knowledge.json');
 
 // Admin password (simple for MVP)
 const ADMIN_PASSWORD = 'chadao2026';
@@ -269,6 +270,115 @@ app.post('/api/tea-requests/:id/reject', (req, res) => {
   requests[reqIndex].processed_at = new Date().toISOString();
   writeJSON(TEA_REQUESTS_FILE, requests);
 
+  res.json({ success: true });
+});
+
+// ==================== Knowledge Base API ====================
+
+// Get all knowledge entries (list view, without full content)
+app.get('/api/knowledge', (req, res) => {
+  const entries = readJSON(KNOWLEDGE_FILE);
+  const category = req.query.category;
+  const search = req.query.search;
+
+  let result = entries;
+
+  if (category && category !== '全部') {
+    result = result.filter(e => e.category === category);
+  }
+  if (search) {
+    const s = search.toLowerCase();
+    result = result.filter(e =>
+      e.name.toLowerCase().includes(s) ||
+      (e.brand && e.brand.toLowerCase().includes(s)) ||
+      (e.origin && e.origin.toLowerCase().includes(s)) ||
+      (e.summary && e.summary.toLowerCase().includes(s)) ||
+      (e.tags && e.tags.some(t => t.toLowerCase().includes(s)))
+    );
+  }
+
+  // Return without full content for list
+  const list = result.map(({ id, name, brand, category, year, origin, summary, tags, created_at, updated_at }) => ({
+    id, name, brand, category, year, origin, summary, tags, created_at, updated_at
+  }));
+  res.json(list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
+});
+
+// Get single knowledge entry with full content
+app.get('/api/knowledge/:id', (req, res) => {
+  const entries = readJSON(KNOWLEDGE_FILE);
+  const entry = entries.find(e => e.id === req.params.id);
+  if (!entry) return res.status(404).json({ error: '条目不存在' });
+  res.json(entry);
+});
+
+// Create knowledge entry (admin only)
+app.post('/api/knowledge', (req, res) => {
+  const { password, name, brand, category, year, origin, summary, content, brewing, storage, tags } = req.body;
+  if (password !== ADMIN_PASSWORD) {
+    return res.status(403).json({ error: '密码不正确' });
+  }
+  if (!name || !category) {
+    return res.status(400).json({ error: '茶品名称和分类为必填项' });
+  }
+
+  const entries = readJSON(KNOWLEDGE_FILE);
+  const now = new Date().toISOString();
+  const newEntry = {
+    id: String(Date.now()),
+    name: name.trim(),
+    brand: (brand || '').trim(),
+    category: category.trim(),
+    year: year || new Date().getFullYear(),
+    origin: (origin || '').trim(),
+    summary: (summary || '').trim(),
+    content: (content || '').trim(),
+    brewing: (brewing || '').trim(),
+    storage: (storage || '').trim(),
+    tags: tags || [],
+    created_at: now,
+    updated_at: now
+  };
+  entries.push(newEntry);
+  writeJSON(KNOWLEDGE_FILE, entries);
+  res.status(201).json(newEntry);
+});
+
+// Update knowledge entry (admin only)
+app.put('/api/knowledge/:id', (req, res) => {
+  const { password, ...updates } = req.body;
+  if (password !== ADMIN_PASSWORD) {
+    return res.status(403).json({ error: '密码不正确' });
+  }
+
+  const entries = readJSON(KNOWLEDGE_FILE);
+  const index = entries.findIndex(e => e.id === req.params.id);
+  if (index === -1) return res.status(404).json({ error: '条目不存在' });
+
+  const allowedFields = ['name', 'brand', 'category', 'year', 'origin', 'summary', 'content', 'brewing', 'storage', 'tags'];
+  for (const key of Object.keys(updates)) {
+    if (allowedFields.includes(key)) {
+      entries[index][key] = updates[key];
+    }
+  }
+  entries[index].updated_at = new Date().toISOString();
+  writeJSON(KNOWLEDGE_FILE, entries);
+  res.json(entries[index]);
+});
+
+// Delete knowledge entry (admin only)
+app.delete('/api/knowledge/:id', (req, res) => {
+  const { password } = req.body;
+  if (password !== ADMIN_PASSWORD) {
+    return res.status(403).json({ error: '密码不正确' });
+  }
+
+  let entries = readJSON(KNOWLEDGE_FILE);
+  const before = entries.length;
+  entries = entries.filter(e => e.id !== req.params.id);
+  if (entries.length === before) return res.status(404).json({ error: '条目不存在' });
+
+  writeJSON(KNOWLEDGE_FILE, entries);
   res.json({ success: true });
 });
 

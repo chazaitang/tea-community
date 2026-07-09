@@ -162,6 +162,49 @@ const API = {
     }
     return res.json();
   },
+
+  // Knowledge Base
+  async getKnowledgeList(params = {}) {
+    let url = '/api/knowledge';
+    const qs = [];
+    if (params.category && params.category !== '全部') qs.push('category=' + encodeURIComponent(params.category));
+    if (params.search) qs.push('search=' + encodeURIComponent(params.search));
+    if (qs.length) url += '?' + qs.join('&');
+    const res = await fetch(url);
+    return res.json();
+  },
+  async getKnowledge(id) {
+    const res = await fetch('/api/knowledge/' + id);
+    if (!res.ok) throw new Error('条目不存在');
+    return res.json();
+  },
+  async addKnowledge(data) {
+    const res = await fetch('/api/knowledge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
+    return res.json();
+  },
+  async updateKnowledge(id, data) {
+    const res = await fetch('/api/knowledge/' + id, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
+    return res.json();
+  },
+  async deleteKnowledge(id, password) {
+    const res = await fetch('/api/knowledge/' + id, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
+    return res.json();
+  },
 };
 
 // ---- Router ----
@@ -174,8 +217,11 @@ function navigate(page, params) {
     window.location.hash = '#/articles';
   } else if (page === 'article') {
     window.location.hash = `#/article/${params.id}`;
+  } else if (page === 'knowledge-list') {
+    window.location.hash = '#/knowledge';
+  } else if (page === 'knowledge-detail') {
+    window.location.hash = `#/knowledge/${params.id}`;
   }
-  // Also push to history
   if (params && params.pushHistory !== false) {
     state.history.push({ page, params });
   }
@@ -183,8 +229,8 @@ function navigate(page, params) {
 
 function goBack() {
   if (state.history.length > 1) {
-    state.history.pop(); // remove current
-    const prev = state.history.pop(); // get previous
+    state.history.pop();
+    const prev = state.history.pop();
     if (prev) {
       if (prev.page === 'list') {
         showListPage(false);
@@ -194,6 +240,10 @@ function goBack() {
         showArticlesPage(false);
       } else if (prev.page === 'article') {
         showArticlePage(prev.params.id, false);
+      } else if (prev.page === 'knowledge-list') {
+        showKnowledgeListPage(false);
+      } else if (prev.page === 'knowledge-detail') {
+        showKnowledgeDetailPage(prev.params.id, false);
       }
       return;
     }
@@ -216,6 +266,11 @@ function handleRoute() {
     showArticlePage(id, false);
   } else if (hash === '#/articles') {
     showArticlesPage(false);
+  } else if (hash.startsWith('#/knowledge/')) {
+    const id = hash.replace('#/knowledge/', '');
+    showKnowledgeDetailPage(id, false);
+  } else if (hash === '#/knowledge') {
+    showKnowledgeListPage(false);
   } else {
     showListPage(false);
   }
@@ -223,10 +278,8 @@ function handleRoute() {
 
 // ---- Page Navigation ----
 function showListPage(pushHistory = true) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-list').classList.add('active');
-  document.getElementById('page-detail').classList.remove('active');
-  document.getElementById('page-articles').classList.remove('active');
-  document.getElementById('page-article').classList.remove('active');
   document.getElementById('btn-back').style.display = 'none';
   document.getElementById('btn-admin').style.display = 'block';
   document.getElementById('nav-links').style.display = 'block';
@@ -239,10 +292,8 @@ function showListPage(pushHistory = true) {
 }
 
 async function showDetailPage(teaId, pushHistory = true) {
-  document.getElementById('page-list').classList.remove('active');
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-detail').classList.add('active');
-  document.getElementById('page-articles').classList.remove('active');
-  document.getElementById('page-article').classList.remove('active');
   document.getElementById('btn-back').style.display = 'flex';
   document.getElementById('btn-admin').style.display = 'block';
   document.getElementById('nav-links').style.display = 'none';
@@ -256,10 +307,8 @@ async function showDetailPage(teaId, pushHistory = true) {
 
 // ---- Page Navigation: Articles ----
 async function showArticlesPage(pushHistory = true) {
-  document.getElementById('page-list').classList.remove('active');
-  document.getElementById('page-detail').classList.remove('active');
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-articles').classList.add('active');
-  document.getElementById('page-article').classList.remove('active');
   document.getElementById('btn-back').style.display = 'flex';
   document.getElementById('btn-admin').style.display = 'none';
   document.getElementById('nav-links').style.display = 'none';
@@ -272,9 +321,7 @@ async function showArticlesPage(pushHistory = true) {
 }
 
 async function showArticlePage(articleId, pushHistory = true) {
-  document.getElementById('page-list').classList.remove('active');
-  document.getElementById('page-detail').classList.remove('active');
-  document.getElementById('page-articles').classList.remove('active');
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-article').classList.add('active');
   document.getElementById('btn-back').style.display = 'flex';
   document.getElementById('btn-admin').style.display = 'none';
@@ -344,6 +391,272 @@ async function renderArticleDetail(articleId) {
 
   document.getElementById('main-content').scrollTop = 0;
   window.scrollTo(0, 0);
+}
+
+// ---- Page Navigation: Knowledge Base ----
+async function showKnowledgeListPage(pushHistory = true) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-knowledge-list').classList.add('active');
+  document.getElementById('btn-back').style.display = 'none';
+  document.getElementById('btn-admin').style.display = 'block';
+  document.getElementById('nav-links').style.display = 'none';
+  document.querySelector('.header-title').textContent = '📚 茶品知识库';
+  if (pushHistory) {
+    state.history.push({ page: 'knowledge-list' });
+  }
+  window.location.hash = '#/knowledge';
+  await renderKnowledgeList();
+}
+
+async function showKnowledgeDetailPage(id, pushHistory = true) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-knowledge-detail').classList.add('active');
+  document.getElementById('btn-back').style.display = 'flex';
+  document.getElementById('btn-admin').style.display = 'block';
+  document.getElementById('nav-links').style.display = 'none';
+  document.querySelector('.header-title').textContent = '茶品知识';
+  if (pushHistory) {
+    state.history.push({ page: 'knowledge-detail', params: { id } });
+  }
+  window.location.hash = '#/knowledge/' + id;
+  await renderKnowledgeDetail(id);
+}
+
+async function renderKnowledgeList(category = '全部', search = '') {
+  const container = document.getElementById('knowledge-list-content');
+  container.innerHTML = '<div class="loading">加载中...</div>';
+
+  const cats = ['全部', '生普', '熟普', '白茶', '红茶', '乌龙茶', '绿茶', '花茶', '其他'];
+  let catTabsHtml = '<div class="category-tabs">';
+  cats.forEach(c => {
+    const active = c === category ? ' active' : '';
+    catTabsHtml += `<button class="category-tab${active}" onclick="renderKnowledgeList('${c}')">${c}</button>`;
+  });
+  catTabsHtml += '</div>';
+
+  const searchHtml = `<div class="kb-search-wrap">
+    <input type="text" class="kb-search-input" id="kb-search" placeholder="搜索茶品、品牌、产地…" value="${escapeAttr(search)}" onkeydown="if(event.key==='Enter')renderKnowledgeList('${category}', this.value)">
+    <button class="kb-search-btn" onclick="renderKnowledgeList('${category}', document.getElementById('kb-search').value)">搜索</button>
+  </div>`;
+
+  let entries;
+  try {
+    entries = await API.getKnowledgeList({ category, search });
+  } catch (e) {
+    container.innerHTML = catTabsHtml + searchHtml + '<div class="empty-state">加载失败，请刷新重试</div>';
+    return;
+  }
+
+  if (entries.length === 0) {
+    container.innerHTML = catTabsHtml + searchHtml + '<div class="empty-state">暂无知识条目</div>';
+    return;
+  }
+
+  const cardsHtml = entries.map(e => `
+    <div class="kb-card" onclick="showKnowledgeDetailPage('${e.id}')">
+      <div class="kb-card-header">
+        <span class="kb-card-name">${escapeHtml(e.name)}</span>
+        <span class="kb-card-cat">${escapeHtml(e.category)}</span>
+      </div>
+      <div class="kb-card-meta">
+        ${e.brand ? '<span>' + escapeHtml(e.brand) + '</span>' : ''}
+        ${e.brand ? '<span class="kb-card-dot">·</span>' : ''}
+        <span>${e.year}年</span>
+        <span class="kb-card-dot">·</span>
+        <span>${escapeHtml(e.origin || '')}</span>
+      </div>
+      <div class="kb-card-summary">${escapeHtml(e.summary || '暂无概述')}</div>
+      ${e.tags && e.tags.length ? '<div class="kb-card-tags">' + e.tags.map(t => '<span class="kb-tag">' + escapeHtml(t) + '</span>').join('') + '</div>' : ''}
+    </div>
+  `).join('');
+
+  container.innerHTML = catTabsHtml + searchHtml + cardsHtml;
+}
+
+async function renderKnowledgeDetail(id) {
+  const container = document.getElementById('knowledge-detail-content');
+  container.innerHTML = '<div class="loading">加载中...</div>';
+
+  let entry;
+  try {
+    entry = await API.getKnowledge(id);
+  } catch (e) {
+    container.innerHTML = '<div class="empty-state">条目不存在或加载失败</div>';
+    return;
+  }
+
+  const sections = [
+    { label: '概述', content: entry.summary },
+    { label: '详细讲解', content: entry.content },
+    { label: '冲泡建议', content: entry.brewing },
+    { label: '存储建议', content: entry.storage },
+  ].filter(s => s.content);
+
+  container.innerHTML = `
+    <div class="kb-detail">
+      <h1 class="kb-detail-title">${escapeHtml(entry.name)}</h1>
+      <div class="kb-detail-meta">
+        ${entry.brand ? '<span class="kb-card-cat">' + escapeHtml(entry.brand) + '</span>' : ''}
+        <span class="kb-card-cat">${escapeHtml(entry.category)}</span>
+        <span>${entry.year}年</span>
+        <span>${escapeHtml(entry.origin || '')}</span>
+      </div>
+      ${entry.tags && entry.tags.length ? '<div class="kb-card-tags" style="margin-bottom:16px;">' + entry.tags.map(t => '<span class="kb-tag">' + escapeHtml(t) + '</span>').join('') + '</div>' : ''}
+      ${sections.map(s => `
+        <div class="kb-section">
+          <h2 class="kb-section-title">${s.label}</h2>
+          <div class="kb-section-body">${s.content.replace(/\\n/g, '<br>')}</div>
+        </div>
+      `).join('')}
+      <div class="kb-detail-footer">
+        <button class="btn-admin-edit" onclick="editKnowledgeEntry('${entry.id}')" style="margin-right:8px;">✏️ 编辑</button>
+        <span style="font-size:12px;color:var(--color-text-light);">更新于 ${formatTime(entry.updated_at)}</span>
+      </div>
+    </div>
+  `;
+}
+
+// ---- Knowledge Base Admin ----
+async function editKnowledgeEntry(id) {
+  document.getElementById('modal-admin').style.display = 'flex';
+  if (!state.adminAuthed) {
+    renderAdminAuth();
+    return;
+  }
+
+  let entry = null;
+  if (id) {
+    try { entry = await API.getKnowledge(id); } catch (e) {}
+  }
+
+  renderKnowledgeForm(entry);
+}
+
+function renderKnowledgeForm(entry) {
+  const isEdit = !!entry;
+  const name = entry ? entry.name : '';
+  const brand = entry ? entry.brand : '';
+  const category = entry ? entry.category : '';
+  const year = entry ? entry.year : new Date().getFullYear();
+  const origin = entry ? entry.origin : '';
+  const summary = entry ? entry.summary : '';
+  const content = entry ? entry.content : '';
+  const brewing = entry ? entry.brewing : '';
+  const storage = entry ? entry.storage : '';
+  const tags = entry && entry.tags ? entry.tags.join('、') : '';
+
+  document.getElementById('admin-body').innerHTML = `
+    <div class="admin-panel">
+      <div class="admin-tabs">
+        <button class="admin-tab" onclick="switchAdminTab('add')">➕ 添加茶品</button>
+        <button class="admin-tab" onclick="switchAdminTab('edit')">✏️ 编辑茶品</button>
+        <button class="admin-tab" onclick="switchAdminTab('review')">📋 审核申请</button>
+        <button class="admin-tab active">📚 知识库</button>
+      </div>
+      <div class="form-group">
+        <label>茶品名称 *</label>
+        <input type="text" id="kb-name" value="${escapeAttr(name)}" placeholder="例如：冰岛古树生普" maxlength="50">
+      </div>
+      <div class="form-group">
+        <label>品牌</label>
+        <input type="text" id="kb-brand" value="${escapeAttr(brand)}" placeholder="例如：今大福" maxlength="50">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>分类 *</label>
+          <select id="kb-category">
+            <option value="">选择分类</option>
+            <option value="生普"${category==='生普'?' selected':''}>生普</option>
+            <option value="熟普"${category==='熟普'?' selected':''}>熟普</option>
+            <option value="白茶"${category==='白茶'?' selected':''}>白茶</option>
+            <option value="红茶"${category==='红茶'?' selected':''}>红茶</option>
+            <option value="乌龙茶"${category==='乌龙茶'?' selected':''}>乌龙茶</option>
+            <option value="绿茶"${category==='绿茶'?' selected':''}>绿茶</option>
+            <option value="花茶"${category==='花茶'?' selected':''}>花茶</option>
+            <option value="其他"${category==='其他'?' selected':''}>其他</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>年份</label>
+          <input type="number" id="kb-year" value="${year}" placeholder="2026">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>产地</label>
+        <input type="text" id="kb-origin" value="${escapeAttr(origin)}" placeholder="例如：云南临沧冰岛老寨" maxlength="100">
+      </div>
+      <div class="form-group">
+        <label>标签（用、隔开）</label>
+        <input type="text" id="kb-tags" value="${escapeAttr(tags)}" placeholder="例如：古树、冰岛、冰糖甜" maxlength="200">
+      </div>
+      <div class="form-group">
+        <label>概述（列表页显示）</label>
+        <textarea id="kb-summary" placeholder="一句话概括这个茶的特点…" maxlength="300">${escapeHtml(summary)}</textarea>
+      </div>
+      <div class="form-group">
+        <label>详细讲解</label>
+        <textarea id="kb-content" rows="8" placeholder="详细的茶品知识、品鉴体验、茶叶故事…" maxlength="5000">${escapeHtml(content)}</textarea>
+      </div>
+      <div class="form-group">
+        <label>冲泡建议</label>
+        <textarea id="kb-brewing" rows="4" placeholder="建议水温、投茶量、泡法…" maxlength="2000">${escapeHtml(brewing)}</textarea>
+      </div>
+      <div class="form-group">
+        <label>存储建议</label>
+        <textarea id="kb-storage" rows="3" placeholder="存储条件、注意事项…" maxlength="1000">${escapeHtml(storage)}</textarea>
+      </div>
+      <button class="btn-submit" onclick="saveKnowledgeEntry('${isEdit ? entry.id : ''}')" style="width:100%;">${isEdit ? '保存修改' : '添加到知识库'}</button>
+      ${isEdit ? '<button class="btn-submit" onclick="deleteKnowledgeEntry(\'' + entry.id + '\')" style="width:100%;margin-top:8px;background:#C0392B;color:#fff;">🗑️ 删除此条目</button>' : ''}
+      <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--color-border);">
+        <button class="btn-submit" style="width:100%;background:#ccc;color:#666;" onclick="state.adminAuthed=false;renderAdminAuth();">退出管理</button>
+      </div>
+    </div>
+  `;
+}
+
+async function saveKnowledgeEntry(id) {
+  const name = document.getElementById('kb-name').value.trim();
+  const brand = document.getElementById('kb-brand').value.trim();
+  const category = document.getElementById('kb-category').value;
+  const year = parseInt(document.getElementById('kb-year').value) || new Date().getFullYear();
+  const origin = document.getElementById('kb-origin').value.trim();
+  const summary = document.getElementById('kb-summary').value.trim();
+  const content = document.getElementById('kb-content').value.trim();
+  const brewing = document.getElementById('kb-brewing').value.trim();
+  const storage = document.getElementById('kb-storage').value.trim();
+  const tagsRaw = document.getElementById('kb-tags').value.trim();
+  const tags = tagsRaw ? tagsRaw.split(/[、,，]/).map(t => t.trim()).filter(Boolean) : [];
+
+  if (!name) return showToast('请输入茶品名称');
+  if (!category) return showToast('请选择分类');
+
+  const data = { password: 'chadao2026', name, brand, category, year, origin, summary, content, brewing, storage, tags };
+
+  try {
+    if (id) {
+      await API.updateKnowledge(id, data);
+      showToast('已更新');
+    } else {
+      await API.addKnowledge(data);
+      showToast('已添加');
+    }
+    closeModal('modal-admin');
+    showKnowledgeListPage();
+  } catch (e) {
+    showToast(e.message);
+  }
+}
+
+async function deleteKnowledgeEntry(id) {
+  if (!confirm('确定要删除这个知识条目吗？此操作不可恢复。')) return;
+  try {
+    await API.deleteKnowledge(id, 'chadao2026');
+    showToast('已删除');
+    closeModal('modal-admin');
+    showKnowledgeListPage();
+  } catch (e) {
+    showToast(e.message);
+  }
 }
 
 // ---- Rendering: Tea List ----
@@ -623,6 +936,7 @@ function renderAdminPanel() {
         <button class="admin-tab active" id="tab-add" onclick="switchAdminTab('add')">➕ 添加茶品</button>
         <button class="admin-tab" id="tab-edit" onclick="switchAdminTab('edit')">✏️ 编辑茶品</button>
         <button class="admin-tab" id="tab-review" onclick="switchAdminTab('review')">📋 审核申请 <span id="req-badge" class="req-badge" style="display:none;"></span></button>
+        <button class="admin-tab" id="tab-knowledge" onclick="editKnowledgeEntry()">📚 知识库</button>
       </div>
       <div id="admin-tab-content"></div>
       <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--color-border);">
