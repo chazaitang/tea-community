@@ -403,6 +403,8 @@ async function renderTeaDetail(teaId) {
     </div>
     ` : ''}
 
+    ${tea.scores ? renderScoreDisplay(tea.scores) : ''}
+
     <div class="comments-section">
       <h3>💬 茶友讨论 (${tea.comments ? tea.comments.length : 0})</h3>
       <div id="comments-list">
@@ -575,6 +577,7 @@ function renderAdminPanel() {
     <div class="admin-panel">
       <div class="admin-tabs">
         <button class="admin-tab active" id="tab-add" onclick="switchAdminTab('add')">➕ 添加茶品</button>
+        <button class="admin-tab" id="tab-edit" onclick="switchAdminTab('edit')">✏️ 编辑茶品</button>
         <button class="admin-tab" id="tab-review" onclick="switchAdminTab('review')">📋 审核申请 <span id="req-badge" class="req-badge" style="display:none;"></span></button>
       </div>
       <div id="admin-tab-content"></div>
@@ -632,8 +635,11 @@ function switchAdminTab(tab) {
         <label>店主评测（详情页显示）</label>
         <textarea id="new-tea-review" placeholder="详细的品鉴评测..." maxlength="2000"></textarea>
       </div>
+      ${renderScoreForm()}
       <button class="btn-submit" onclick="addNewTea()" style="width:100%;">添加茶品</button>
     `;
+  } else if (tab === 'edit') {
+    renderEditTeaList();
   } else if (tab === 'review') {
     renderAdminRequests();
   }
@@ -762,6 +768,7 @@ async function addNewTea() {
   const origin = document.getElementById('new-tea-origin').value.trim();
   const description = document.getElementById('new-tea-desc').value.trim();
   const official_review = document.getElementById('new-tea-review').value.trim();
+  const scores = collectScores();
 
   if (!name) return showToast('请输入茶品名称');
   if (!category) return showToast('请选择分类');
@@ -769,13 +776,191 @@ async function addNewTea() {
   try {
     await API.addTea({
       password: 'chadao2026',
-      name, brand, category, year, origin, description, official_review,
+      name, brand, category, year, origin, description, official_review, scores,
     });
     showToast('添加成功！');
     closeModal('modal-admin');
     await renderTeaList();
   } catch (e) {
     showToast(e.message || '添加失败');
+  }
+}
+
+// ---- Score Form Helpers ----
+function renderScoreDisplay(scores) {
+  if (!scores) return '';
+  const dims = [
+    { key: 'appearance', label: '外形', weight: 20 },
+    { key: 'liquor_color', label: '汤色', weight: 15 },
+    { key: 'aroma', label: '香气', weight: 25 },
+    { key: 'taste', label: '滋味', weight: 30 },
+    { key: 'leaf', label: '叶底', weight: 10 },
+  ];
+
+  const total = dims.reduce((sum, d) => sum + (scores[d.key] || 0), 0);
+
+  return `
+    <div class="score-section">
+      <div class="score-section-title">📊 杯测评测 <span class="score-total">${total.toFixed(1)} / 100</span></div>
+      <div class="score-bar-group">
+        ${dims.map(d => {
+          const val = scores[d.key] || 0;
+          const pct = Math.round((val / d.weight) * 100);
+          return `
+            <div class="score-bar-row">
+              <div class="score-bar-label">${d.label}</div>
+              <div class="score-bar-track">
+                <div class="score-bar-fill" style="width:${pct}%;"></div>
+              </div>
+              <div class="score-bar-num">${val} / ${d.weight}</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderScoreForm(scores) {
+  const dims = [
+    { key: 'appearance', label: '外形', weight: 20, hint: '条索、色泽、匀整度' },
+    { key: 'liquor_color', label: '汤色', weight: 15, hint: '颜色、透亮度' },
+    { key: 'aroma', label: '香气', weight: 25, hint: '干茶香、杯底香、水香' },
+    { key: 'taste', label: '滋味', weight: 30, hint: '厚度、甜度、回甘、苦涩' },
+    { key: 'leaf', label: '叶底', weight: 10, hint: '匀整、活性、色泽' },
+  ];
+
+  return `
+    <div class="score-section">
+      <div class="score-section-title">📊 杯测评测（可选）</div>
+      ${dims.map(d => `
+        <div class="score-row">
+          <div class="score-label">
+            <span>${d.label}</span>
+            <span class="score-weight">${d.weight}分</span>
+          </div>
+          <div class="score-hint">${d.hint}</div>
+          <div class="score-slider-row">
+            <input type="range" id="score-${d.key}" class="score-slider" min="0" max="${d.weight}" step="0.5" value="${scores && scores[d.key] ? scores[d.key] : 0}" oninput="document.getElementById('score-val-${d.key}').textContent=this.value">
+            <span class="score-val" id="score-val-${d.key}">${scores && scores[d.key] ? scores[d.key] : 0}</span>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function collectScores() {
+  const dims = ['appearance', 'liquor_color', 'aroma', 'taste', 'leaf'];
+  const scores = {};
+  let hasAny = false;
+  dims.forEach(key => {
+    const el = document.getElementById('score-' + key);
+    if (el && parseFloat(el.value) > 0) {
+      scores[key] = parseFloat(el.value);
+      hasAny = true;
+    }
+  });
+  return hasAny ? scores : null;
+}
+
+// ---- Edit Tea ----
+async function renderEditTeaList() {
+  const content = document.getElementById('admin-tab-content');
+  const teas = state.teas.length > 0 ? state.teas : await API.getTeas();
+  state.teas = teas;
+
+  if (teas.length === 0) {
+    content.innerHTML = '<div class="empty-state">暂无茶品</div>';
+    return;
+  }
+
+  content.innerHTML = `
+    <div class="req-section-title">选择要编辑的茶品</div>
+    ${teas.map(tea => `
+      <div class="edit-tea-row">
+        <div class="edit-tea-info">
+          <div class="edit-tea-name">${escapeHtml(tea.name)}</div>
+          <div class="edit-tea-meta">${escapeHtml(tea.category)} · ${tea.year}年</div>
+        </div>
+        <button class="btn-submit" style="padding:6px 16px;font-size:13px;" onclick="showEditTeaForm('${tea.id}')">编辑</button>
+      </div>
+    `).join('')}
+  `;
+}
+
+async function showEditTeaForm(teaId) {
+  const tea = state.teas.find(t => t.id === teaId) || await API.getTea(teaId);
+  if (!tea) return showToast('茶品不存在');
+
+  const categories = ['生普', '熟普', '白茶', '红茶', '乌龙茶', '绿茶', '花茶', '其他'];
+  const content = document.getElementById('admin-tab-content');
+
+  content.innerHTML = `
+    <button class="btn-submit" style="background:#ccc;color:#666;margin-bottom:12px;padding:6px 16px;font-size:13px;" onclick="renderEditTeaList()">← 返回列表</button>
+    <div class="form-group">
+      <label>茶品名称 *</label>
+      <input type="text" id="edit-tea-name" value="${escapeHtml(tea.name)}" maxlength="50">
+    </div>
+    <div class="form-group">
+      <label>品牌</label>
+      <input type="text" id="edit-tea-brand" value="${escapeHtml(tea.brand || '')}" maxlength="50">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>分类 *</label>
+        <select id="edit-tea-category">
+          ${categories.map(c => `<option value="${c}"${tea.category === c ? ' selected' : ''}>${c}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>年份</label>
+        <input type="number" id="edit-tea-year" value="${tea.year}">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>产地</label>
+      <input type="text" id="edit-tea-origin" value="${escapeHtml(tea.origin || '')}" maxlength="100">
+    </div>
+    <div class="form-group">
+      <label>简介（列表页显示）</label>
+      <textarea id="edit-tea-desc" maxlength="200">${escapeHtml(tea.description || '')}</textarea>
+    </div>
+    <div class="form-group">
+      <label>店主评测（详情页显示）</label>
+      <textarea id="edit-tea-review" maxlength="2000">${escapeHtml(tea.official_review || '')}</textarea>
+    </div>
+    ${renderScoreForm(tea.scores)}
+    <button class="btn-submit" onclick="saveEditTea('${tea.id}')" style="width:100%;">保存修改</button>
+  `;
+}
+
+async function saveEditTea(teaId) {
+  const name = document.getElementById('edit-tea-name').value.trim();
+  const brand = document.getElementById('edit-tea-brand').value.trim();
+  const category = document.getElementById('edit-tea-category').value;
+  const year = parseInt(document.getElementById('edit-tea-year').value) || new Date().getFullYear();
+  const origin = document.getElementById('edit-tea-origin').value.trim();
+  const description = document.getElementById('edit-tea-desc').value.trim();
+  const official_review = document.getElementById('edit-tea-review').value.trim();
+  const scores = collectScores();
+
+  if (!name) return showToast('请输入茶品名称');
+  if (!category) return showToast('请选择分类');
+
+  try {
+    await API.updateTea(teaId, {
+      password: 'chadao2026',
+      name, brand, category, year, origin, description, official_review, scores,
+    });
+    showToast('保存成功！');
+    closeModal('modal-admin');
+    await renderTeaList();
+    if (state.currentTea && state.currentTea.id === teaId) {
+      await renderTeaDetail(teaId);
+    }
+  } catch (e) {
+    showToast(e.message || '保存失败');
   }
 }
 

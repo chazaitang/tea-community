@@ -64,7 +64,7 @@ app.get('/api/teas/:id', (req, res) => {
 
 // Add a new tea (requires admin password)
 app.post('/api/teas', (req, res) => {
-  const { password, name, brand, category, year, origin, description, image, official_review } = req.body;
+  const { password, name, brand, category, year, origin, description, image, official_review, scores } = req.body;
   if (password !== ADMIN_PASSWORD) {
     return res.status(403).json({ error: '密码不正确' });
   }
@@ -83,6 +83,7 @@ app.post('/api/teas', (req, res) => {
     description: description || '',
     image: image || '',
     official_review: official_review || '',
+    scores: scores || null,
     created_at: new Date().toISOString()
   };
   teas.push(newTea);
@@ -102,7 +103,7 @@ app.put('/api/teas/:id', (req, res) => {
   if (index === -1) return res.status(404).json({ error: '茶品不存在' });
 
   // Only allow updating certain fields
-  const allowedFields = ['name', 'brand', 'category', 'year', 'origin', 'description', 'image', 'official_review'];
+  const allowedFields = ['name', 'brand', 'category', 'year', 'origin', 'description', 'image', 'official_review', 'scores'];
   for (const key of Object.keys(updates)) {
     if (allowedFields.includes(key)) {
       teas[index][key] = updates[key];
@@ -209,7 +210,7 @@ app.get('/api/tea-requests', (req, res) => {
 
 // Approve a tea request (admin only) - creates a tea from the request
 app.post('/api/tea-requests/:id/approve', (req, res) => {
-  const { password, official_review } = req.body;
+  const { password, official_review, scores } = req.body;
   if (password !== ADMIN_PASSWORD) {
     return res.status(403).json({ error: '需要管理员权限' });
   }
@@ -235,6 +236,7 @@ app.post('/api/tea-requests/:id/approve', (req, res) => {
     description: teaRequest.description,
     image: '',
     official_review: official_review || '',
+    scores: scores || null,
     created_at: new Date().toISOString()
   };
   teas.push(newTea);

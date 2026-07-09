@@ -1053,6 +1053,172 @@ body {
   font-size: 14px;
 }
 
+/* ==================== Score Display ==================== */
+.score-section {
+  background: var(--color-card);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 16px;
+  border: 1px solid var(--color-border);
+}
+
+.score-section-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.score-total {
+  margin-left: auto;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.score-bar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.score-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.score-bar-label {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  min-width: 32px;
+  font-weight: 500;
+}
+
+.score-bar-track {
+  flex: 1;
+  height: 8px;
+  background: #F0E8D8;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.score-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #C4A882, #8B5E3C);
+  border-radius: 4px;
+  transition: width 0.6s ease;
+}
+
+.score-bar-num {
+  font-size: 12px;
+  color: var(--color-text-light);
+  min-width: 52px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Score Form (admin) */
+.score-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.score-row:last-child {
+  border-bottom: none;
+}
+
+.score-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.score-weight {
+  font-size: 12px;
+  color: var(--color-text-light);
+}
+
+.score-hint {
+  font-size: 12px;
+  color: var(--color-text-light);
+  margin: 4px 0 8px;
+}
+
+.score-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.score-slider {
+  flex: 1;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: #E8D5C4;
+  border-radius: 3px;
+  outline: none;
+}
+
+.score-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  cursor: pointer;
+  border: 2px solid #FFF;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+}
+
+.score-val {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-primary);
+  min-width: 28px;
+  text-align: center;
+}
+
+/* Edit Tea Row */
+.edit-tea-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--color-card);
+  border-radius: var(--radius-sm);
+  margin-bottom: 8px;
+  border: 1px solid var(--color-border);
+}
+
+.edit-tea-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.edit-tea-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-tea-meta {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+}
+
 /* ==================== Responsive ==================== */
 @media (min-width: 481px) {
   .page {
