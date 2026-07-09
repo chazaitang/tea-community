@@ -10,7 +10,7 @@ const state = {
   currentCategory: '全部',
   adminAuthed: false,
   nickname: wechatNickname || savedNickname || '',
-  nicknameLocked: !!savedNickname, // 填过一次就锁定，防乱改
+  nicknameLocked: !!savedNickname, // 填过一次永久锁定
   history: [],
 };
 if (wechatNickname && wechatNickname !== savedNickname) {
@@ -781,7 +781,6 @@ async function renderTeaDetail(teaId) {
       <div style="font-size:15px;font-weight:600;margin-bottom:10px;color:var(--color-text);">发表你的感受</div>
       <div class="form-row">
         <input type="text" id="input-nickname" placeholder="请填写你的真实姓名或会员名" value="${escapeHtml(state.nickname)}" maxlength="20" ${state.nicknameLocked ? 'readonly style="background:#f5f0e8;cursor:default;"' : ''}>
-        ${state.nicknameLocked ? '<button type="button" onclick="unlockNickname()" style="font-size:12px;color:#999;background:none;border:none;padding:4px 8px;cursor:pointer;">修改</button>' : ''}
       </div>
       <textarea id="input-content" placeholder="分享你对这款茶的感受..." maxlength="500"></textarea>
       <div class="form-meta" style="margin-top:8px;">
@@ -856,16 +855,6 @@ function showReplyForm(parentId, parentAuthor) {
 }
 
 // ---- Comment Submission ----
-function unlockNickname() {
-  if (confirm('确定要修改名字吗？修改后将影响你之前所有评论的署名。')) {
-    state.nicknameLocked = false;
-    state.nickname = '';
-    localStorage.removeItem('tea_nickname');
-    // 刷新当前页面
-    if (state.currentTea) showDetailPage(state.currentTea.id, false);
-    else showTeaRequestForm(false);
-  }
-}
 
 async function submitComment(teaId, parentId) {
   const nickname = document.getElementById('input-nickname').value.trim();
@@ -1456,7 +1445,6 @@ function showTeaRequestForm() {
       <div class="form-group">
         <label>你的昵称 *</label>
         <input type="text" id="req-nickname" placeholder="你的真实姓名或会员名" value="${escapeHtml(state.nickname)}" maxlength="20" ${state.nicknameLocked ? 'readonly style="background:#f5f0e8;cursor:default;"' : ''}>
-        ${state.nicknameLocked ? '<button type="button" onclick="unlockNickname()" style="font-size:12px;color:#999;background:none;border:none;padding:4px 8px;cursor:pointer;">修改</button>' : ''}
       </div>
       <div class="form-group">
         <label>茶品名称 *</label>
