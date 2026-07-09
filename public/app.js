@@ -10,6 +10,50 @@ const state = {
   history: [],
 };
 
+// ---- Score Frameworks (茶在堂杯测标准) ----
+const SCORE_FRAMEWORKS = {
+  shengpu: {
+    label: '生普',
+    dims: [
+      { key: 'appearance',   label: '外形',       weight: 5,  hint: '条索完整度、色泽、净度' },
+      { key: 'aroma',        label: '香气',       weight: 12, hint: '干香湿香品质、香型辨识度、持久度' },
+      { key: 'taste',        label: '滋味',       weight: 15, hint: '风味丰富度、苦涩化甘、辨识度' },
+      { key: 'thickness',    label: '滋味厚度',   weight: 15, hint: '汤感厚实饱满度、内容感、压舌感' },
+      { key: 'huigan',       label: '回甘生津',   weight: 10, hint: '回甘速度强度持久度、生津程度' },
+      { key: 'change',       label: '滋味变化与持久度', weight: 10, hint: '口腔延展性、变化感、香气萦绕' },
+      { key: 'harmony',      label: '协调性',     weight: 7,  hint: '各维度均衡度、有无短板' },
+      { key: 'aftertaste',   label: '余韵',       weight: 7,  hint: '咽下30秒后滋味变化与停留' },
+      { key: 'durability',   label: '耐泡度',     weight: 4,  hint: '风味衰减速度、稳定泡数' },
+      { key: 'cleanliness',  label: '干净度',     weight: 5,  hint: '无异杂味、汤感通透' },
+      { key: 'aging',        label: '陈化潜力',   weight: 5,  hint: '内质丰富度、转化空间预判' },
+      { key: 'leaf',         label: '叶底',       weight: 5,  hint: '嫩度、色泽、匀度、活性' },
+    ]
+  },
+  shupu: {
+    label: '熟普',
+    dims: [
+      { key: 'appearance',   label: '外形',       weight: 5,  hint: '条索完整度、色泽褐红均匀、净度' },
+      { key: 'aroma',        label: '香气',       weight: 10, hint: '陈香糯香枣香、香型辨识度、持久度' },
+      { key: 'taste',        label: '滋味',       weight: 15, hint: '醇厚度、甜润度、层次感' },
+      { key: 'smoothness',   label: '顺滑度/融合感', weight: 15, hint: '茶水融合程度、入口顺滑丝绸感' },
+      { key: 'sweetness',    label: '甜度',       weight: 12, hint: '甜感强度持久度、糖类释放程度' },
+      { key: 'change',       label: '滋味变化与持久度', weight: 8,  hint: '口腔延展性、变化感' },
+      { key: 'harmony',      label: '协调性',     weight: 6,  hint: '各维度均衡度、有无短板' },
+      { key: 'aftertaste',   label: '余韵',       weight: 4,  hint: '咽下30秒后滋味停留' },
+      { key: 'durability',   label: '耐泡度',     weight: 10, hint: '风味衰减速度、稳定泡数' },
+      { key: 'cleanliness',  label: '干净度',     weight: 5,  hint: '无异杂味、渥堆味轻重' },
+      { key: 'aging',        label: '陈化潜力',   weight: 5,  hint: '内质丰富度、转化空间预判' },
+      { key: 'leaf',         label: '叶底',       weight: 4,  hint: '嫩度、发酵程度、色泽活性' },
+    ]
+  }
+};
+
+function getScoreFramework(category) {
+  if (category === '生普') return SCORE_FRAMEWORKS.shengpu;
+  if (category === '熟普') return SCORE_FRAMEWORKS.shupu;
+  return null;
+}
+
 // ---- API ----
 const API = {
   async getTeas() {
@@ -403,7 +447,7 @@ async function renderTeaDetail(teaId) {
     </div>
     ` : ''}
 
-    ${tea.scores ? renderScoreDisplay(tea.scores) : ''}
+    ${tea.scores ? renderScoreDisplay(tea.scores, tea.category) : ''}
 
     <div class="comments-section">
       <h3>💬 茶友讨论 (${tea.comments ? tea.comments.length : 0})</h3>
@@ -635,9 +679,23 @@ function switchAdminTab(tab) {
         <label>店主评测（详情页显示）</label>
         <textarea id="new-tea-review" placeholder="详细的品鉴评测..." maxlength="2000"></textarea>
       </div>
-      ${renderScoreForm()}
+      <div id="score-form-container">${renderScoreForm(null)}</div>
+      <div id="score-form-total" style="text-align:right;font-size:16px;font-weight:700;color:var(--color-primary);margin-top:8px;min-height:24px;"></div>
       <button class="btn-submit" onclick="addNewTea()" style="width:100%;">添加茶品</button>
     `;
+    // Bind category change to re-render score form
+    setTimeout(() => {
+      const catSelect = document.getElementById('new-tea-category');
+      if (catSelect) {
+        catSelect.addEventListener('change', function() {
+          const container = document.getElementById('score-form-container');
+          if (container) {
+            container.innerHTML = renderScoreForm(null, this.value);
+          }
+          updateScoreTotal();
+        });
+      }
+    }, 50);
   } else if (tab === 'edit') {
     renderEditTeaList();
   } else if (tab === 'review') {
@@ -768,7 +826,7 @@ async function addNewTea() {
   const origin = document.getElementById('new-tea-origin').value.trim();
   const description = document.getElementById('new-tea-desc').value.trim();
   const official_review = document.getElementById('new-tea-review').value.trim();
-  const scores = collectScores();
+  const scores = collectScores(category);
 
   if (!name) return showToast('请输入茶品名称');
   if (!category) return showToast('请选择分类');
@@ -786,79 +844,154 @@ async function addNewTea() {
   }
 }
 
-// ---- Score Form Helpers ----
-function renderScoreDisplay(scores) {
-  if (!scores) return '';
-  const dims = [
-    { key: 'appearance', label: '外形', weight: 20 },
-    { key: 'liquor_color', label: '汤色', weight: 15 },
-    { key: 'aroma', label: '香气', weight: 25 },
-    { key: 'taste', label: '滋味', weight: 30 },
-    { key: 'leaf', label: '叶底', weight: 10 },
-  ];
+// ---- Score Display (detail page) ----
+function renderScoreDisplay(scores, category) {
+  const fw = getScoreFramework(category);
+  if (!fw || !scores) return '';
 
-  const total = dims.reduce((sum, d) => sum + (scores[d.key] || 0), 0);
+  // Calculate weighted total
+  let total = 0;
+  let ratedCount = 0;
+  fw.dims.forEach(d => {
+    const raw = scores[d.key];
+    if (raw && raw >= 6) {
+      total += raw * d.weight / 100;
+      ratedCount++;
+    }
+  });
+
+  const gradeLabel = total >= 90 ? '收藏级' : total >= 80 ? '鉴赏级' : total >= 70 ? '口粮级' : '';
+  const gradeClass = total >= 90 ? 'grade-collect' : total >= 80 ? 'grade-premium' : 'grade-daily';
 
   return `
     <div class="score-section">
-      <div class="score-section-title">📊 杯测评测 <span class="score-total">${total.toFixed(1)} / 100</span></div>
-      <div class="score-bar-group">
-        ${dims.map(d => {
-          const val = scores[d.key] || 0;
-          const pct = Math.round((val / d.weight) * 100);
+      <div class="score-section-title">
+        📊 杯测评测（${fw.label}标准）
+        <span class="score-total">
+          ${total.toFixed(1)}
+          ${gradeLabel ? `<span class="score-grade ${gradeClass}">${gradeLabel}</span>` : ''}
+        </span>
+      </div>
+      <div class="score-dims-grid">
+        ${fw.dims.map(d => {
+          const raw = scores[d.key];
+          const isRated = raw && raw >= 6;
+          const val = isRated ? raw : 0;
+          const pct = isRated ? Math.round(((val - 6) / 4) * 100) : 0;
+          const weighted = isRated ? (val * d.weight / 100).toFixed(1) : '—';
+          const colorClass = val >= 9 ? 'score-high' : val >= 8 ? 'score-mid' : val >= 7 ? 'score-low' : '';
           return `
-            <div class="score-bar-row">
-              <div class="score-bar-label">${d.label}</div>
-              <div class="score-bar-track">
-                <div class="score-bar-fill" style="width:${pct}%;"></div>
+            <div class="score-dim-item">
+              <div class="score-dim-header">
+                <span class="score-dim-label">${d.label}</span>
+                <span class="score-dim-weight">${d.weight}%</span>
               </div>
-              <div class="score-bar-num">${val} / ${d.weight}</div>
+              <div class="score-dim-bar-row">
+                <div class="score-bar-track score-bar-track-sm">
+                  <div class="score-bar-fill ${colorClass}" style="width:${pct}%;"></div>
+                  ${!isRated ? '<div class="score-bar-na">未评</div>' : ''}
+                </div>
+                <span class="score-dim-val">${isRated ? val.toFixed(1) : '—'}</span>
+                <span class="score-dim-weighted">${weighted}</span>
+              </div>
             </div>
           `;
         }).join('')}
+      </div>
+      <div class="score-legend">
+        <span>6分合格</span><span>7分良好</span><span>8分优秀</span><span>9分超凡</span><span>10分完美</span>
       </div>
     </div>
   `;
 }
 
-function renderScoreForm(scores) {
-  const dims = [
-    { key: 'appearance', label: '外形', weight: 20, hint: '条索、色泽、匀整度' },
-    { key: 'liquor_color', label: '汤色', weight: 15, hint: '颜色、透亮度' },
-    { key: 'aroma', label: '香气', weight: 25, hint: '干茶香、杯底香、水香' },
-    { key: 'taste', label: '滋味', weight: 30, hint: '厚度、甜度、回甘、苦涩' },
-    { key: 'leaf', label: '叶底', weight: 10, hint: '匀整、活性、色泽' },
-  ];
+// ---- Score Form (admin add/edit) ----
+function renderScoreForm(scores, category) {
+  const fw = getScoreFramework(category);
+  if (!fw) {
+    return `<div class="score-section"><div class="score-section-title">📊 杯测评测</div><p style="font-size:13px;color:var(--color-text-light);padding:8px 0;">评分体系仅适用于生普和熟普</p></div>`;
+  }
 
   return `
     <div class="score-section">
-      <div class="score-section-title">📊 杯测评测（可选）</div>
-      ${dims.map(d => `
+      <div class="score-section-title">📊 杯测评测（${fw.label}标准，可选）</div>
+      <div class="score-notice">6-10分制，0.5分一档，未评分项留0</div>
+      ${fw.dims.map(d => {
+        const existingVal = (scores && scores[d.key] && scores[d.key] >= 6) ? scores[d.key] : 0;
+        return `
         <div class="score-row">
           <div class="score-label">
             <span>${d.label}</span>
-            <span class="score-weight">${d.weight}分</span>
+            <span class="score-weight">权重 ${d.weight}%</span>
           </div>
           <div class="score-hint">${d.hint}</div>
           <div class="score-slider-row">
-            <input type="range" id="score-${d.key}" class="score-slider" min="0" max="${d.weight}" step="0.5" value="${scores && scores[d.key] ? scores[d.key] : 0}" oninput="document.getElementById('score-val-${d.key}').textContent=this.value">
-            <span class="score-val" id="score-val-${d.key}">${scores && scores[d.key] ? scores[d.key] : 0}</span>
+            <input type="range" id="score-${d.key}" class="score-slider" min="0" max="10" step="0.5" value="${existingVal}"
+              oninput="updateScoreVal('${d.key}', this.value)">
+            <span class="score-val" id="score-val-${d.key}">${existingVal || '—'}</span>
+            <span class="score-weighted-preview" id="score-w-${d.key}">${existingVal >= 6 ? (existingVal * d.weight / 100).toFixed(1) : ''}</span>
           </div>
         </div>
-      `).join('')}
+        `;
+      }).join('')}
     </div>
   `;
 }
 
-function collectScores() {
-  const dims = ['appearance', 'liquor_color', 'aroma', 'taste', 'leaf'];
+// Helper: update score value display + weighted preview
+function updateScoreVal(key, value) {
+  const val = parseFloat(value);
+  const valEl = document.getElementById('score-val-' + key);
+  const wEl = document.getElementById('score-w-' + key);
+  valEl.textContent = val > 0 ? val.toFixed(1) : '—';
+  // Find weight from current framework
+  if (wEl) {
+    const catEl = document.getElementById('new-tea-category') || document.getElementById('edit-tea-category');
+    const cat = catEl ? catEl.value : '';
+    const fw = getScoreFramework(cat);
+    if (fw && val >= 6) {
+      const dim = fw.dims.find(d => d.key === key);
+      if (dim) wEl.textContent = (val * dim.weight / 100).toFixed(1);
+      else wEl.textContent = '';
+    } else {
+      wEl.textContent = '';
+    }
+  }
+  // Update total preview
+  updateScoreTotal();
+}
+
+function updateScoreTotal() {
+  const totalEl = document.getElementById('score-form-total');
+  if (!totalEl) return;
+  const catEl = document.getElementById('new-tea-category') || document.getElementById('edit-tea-category');
+  const cat = catEl ? catEl.value : '';
+  const fw = getScoreFramework(cat);
+  if (!fw) { totalEl.textContent = ''; return; }
+  let total = 0;
+  fw.dims.forEach(d => {
+    const el = document.getElementById('score-' + d.key);
+    if (el) {
+      const val = parseFloat(el.value);
+      if (val >= 6) total += val * d.weight / 100;
+    }
+  });
+  totalEl.textContent = total > 0 ? `预估总分：${total.toFixed(1)}` : '';
+}
+
+function collectScores(category) {
+  const fw = getScoreFramework(category);
+  if (!fw) return null;
   const scores = {};
   let hasAny = false;
-  dims.forEach(key => {
-    const el = document.getElementById('score-' + key);
-    if (el && parseFloat(el.value) > 0) {
-      scores[key] = parseFloat(el.value);
-      hasAny = true;
+  fw.dims.forEach(d => {
+    const el = document.getElementById('score-' + d.key);
+    if (el) {
+      const val = parseFloat(el.value);
+      if (val >= 6) {
+        scores[d.key] = val;
+        hasAny = true;
+      }
     }
   });
   return hasAny ? scores : null;
@@ -930,9 +1063,23 @@ async function showEditTeaForm(teaId) {
       <label>店主评测（详情页显示）</label>
       <textarea id="edit-tea-review" maxlength="2000">${escapeHtml(tea.official_review || '')}</textarea>
     </div>
-    ${renderScoreForm(tea.scores)}
+    <div id="score-form-container">${renderScoreForm(tea.scores, tea.category)}</div>
+    <div id="score-form-total" style="text-align:right;font-size:16px;font-weight:700;color:var(--color-primary);margin-top:8px;min-height:24px;"></div>
     <button class="btn-submit" onclick="saveEditTea('${tea.id}')" style="width:100%;">保存修改</button>
   `;
+  // Bind category change to re-render score form
+  setTimeout(() => {
+    const catSelect = document.getElementById('edit-tea-category');
+    if (catSelect) {
+      catSelect.addEventListener('change', function() {
+        const container = document.getElementById('score-form-container');
+        if (container) {
+          container.innerHTML = renderScoreForm(null, this.value);
+        }
+        updateScoreTotal();
+      });
+    }
+  }, 50);
 }
 
 async function saveEditTea(teaId) {
@@ -943,7 +1090,7 @@ async function saveEditTea(teaId) {
   const origin = document.getElementById('edit-tea-origin').value.trim();
   const description = document.getElementById('edit-tea-desc').value.trim();
   const official_review = document.getElementById('edit-tea-review').value.trim();
-  const scores = collectScores();
+  const scores = collectScores(category);
 
   if (!name) return showToast('请输入茶品名称');
   if (!category) return showToast('请选择分类');
