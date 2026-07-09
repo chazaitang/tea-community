@@ -3,17 +3,19 @@
 // ---- State ----
 const urlParams = new URLSearchParams(window.location.search);
 const wechatNickname = urlParams.get('nickname') || '';
+const savedNickname = localStorage.getItem('tea_nickname') || '';
 const state = {
   teas: [],
   currentTea: null,
   currentCategory: '全部',
   adminAuthed: false,
-  nickname: wechatNickname || localStorage.getItem('tea_nickname') || '',
-  isWechatUser: !!wechatNickname, // true when nickname comes from mini program
+  nickname: wechatNickname || savedNickname || '',
+  nicknameLocked: !!savedNickname, // 填过一次就锁定，防乱改
   history: [],
 };
-if (wechatNickname) {
+if (wechatNickname && wechatNickname !== savedNickname) {
   localStorage.setItem('tea_nickname', wechatNickname);
+  state.nicknameLocked = true;
 }
 
 // ---- Score Frameworks (茶在堂杯测标准) ----
@@ -778,7 +780,8 @@ async function renderTeaDetail(teaId) {
     <div class="comment-form" id="comment-form-main">
       <div style="font-size:15px;font-weight:600;margin-bottom:10px;color:var(--color-text);">发表你的感受</div>
       <div class="form-row">
-        <input type="text" id="input-nickname" placeholder="你的昵称" value="${escapeHtml(state.nickname)}" maxlength="20" ${state.isWechatUser ? 'readonly style="background:#f5f0e8;cursor:not-allowed;"' : ''}>${state.isWechatUser ? '<span style="font-size:11px;color:#999;">（微信账号登录）</span>' : ''}
+        <input type="text" id="input-nickname" placeholder="请填写你的真实姓名或会员名" value="${escapeHtml(state.nickname)}" maxlength="20" ${state.nicknameLocked ? 'readonly style="background:#f5f0e8;cursor:default;"' : ''}>
+        ${state.nicknameLocked ? '<button type="button" onclick="unlockNickname()" style="font-size:12px;color:#999;background:none;border:none;padding:4px 8px;cursor:pointer;">修改</button>' : ''}
       </div>
       <textarea id="input-content" placeholder="分享你对这款茶的感受..." maxlength="500"></textarea>
       <div class="form-meta" style="margin-top:8px;">
@@ -841,7 +844,7 @@ function showReplyForm(parentId, parentAuthor) {
   formEl.innerHTML = `
     <div class="reply-form-inline" style="margin-top:10px;">
       <div class="form-row" style="margin-bottom:6px;">
-        <input type="text" id="reply-nickname-${parentId}" placeholder="你的昵称" value="${escapeHtml(state.nickname)}" maxlength="20" style="flex:1;" ${state.isWechatUser ? 'readonly' : ''}>${state.isWechatUser ? '<span style="font-size:11px;color:#999;">（微信账号登录）</span>' : ''}
+        <input type="text" id="reply-nickname-${parentId}" placeholder="你的名字" value="${escapeHtml(state.nickname)}" maxlength="20" style="flex:1;" ${state.nicknameLocked ? 'readonly' : ''}>
       </div>
       <textarea id="reply-content-${parentId}" placeholder="回复 ${escapeHtml(parentAuthor)}..." maxlength="500" style="width:100%;min-height:60px;margin-bottom:8px;padding:10px 14px;border:1px solid var(--color-border);border-radius:8px;font-size:14px;font-family:inherit;background:#FBF8F3;"></textarea>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
@@ -853,6 +856,17 @@ function showReplyForm(parentId, parentAuthor) {
 }
 
 // ---- Comment Submission ----
+function unlockNickname() {
+  if (confirm('确定要修改名字吗？修改后将影响你之前所有评论的署名。')) {
+    state.nicknameLocked = false;
+    state.nickname = '';
+    localStorage.removeItem('tea_nickname');
+    // 刷新当前页面
+    if (state.currentTea) showDetailPage(state.currentTea.id, false);
+    else showTeaRequestForm(false);
+  }
+}
+
 async function submitComment(teaId, parentId) {
   const nickname = document.getElementById('input-nickname').value.trim();
   const content = document.getElementById('input-content').value.trim();
@@ -1441,7 +1455,8 @@ function showTeaRequestForm() {
       </div>
       <div class="form-group">
         <label>你的昵称 *</label>
-        <input type="text" id="req-nickname" placeholder="你的昵称" value="${escapeHtml(state.nickname)}" maxlength="20" ${state.isWechatUser ? 'readonly style="background:#f5f0e8;cursor:not-allowed;"' : ''}>${state.isWechatUser ? '<span style="font-size:11px;color:#999;">（微信账号登录）</span>' : ''}
+        <input type="text" id="req-nickname" placeholder="你的真实姓名或会员名" value="${escapeHtml(state.nickname)}" maxlength="20" ${state.nicknameLocked ? 'readonly style="background:#f5f0e8;cursor:default;"' : ''}>
+        ${state.nicknameLocked ? '<button type="button" onclick="unlockNickname()" style="font-size:12px;color:#999;background:none;border:none;padding:4px 8px;cursor:pointer;">修改</button>' : ''}
       </div>
       <div class="form-group">
         <label>茶品名称 *</label>
